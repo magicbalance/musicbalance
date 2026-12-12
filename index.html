@@ -1025,7 +1025,7 @@ function nameMatch(a,b){
   if(A.some(x=>B.some(y=>{const sh=x.length<y.length?x:y,lo=sh===x?y:x;return sh.length>=2&&lo.includes(sh);})))return 1;
   return 0;
 }
-/* 한글 제목 앞 두 글자: 가사 사이트는 낱말 앞부분으로 찾아서 '좋은'이면 '좋은날'·'좋은 날'이 다 나와요 */
+/* 한글 제목 앞 두 글자: 가사 사이트는 낱말 단위로 찾아서 '좋은날'로는 '좋은 날'이 안 나와요. '좋은'으로도 찾아요 */
 function hangulPrefix(title){const t=nfc(title).replace(/\s+/g,'');const m=t.match(/^[\uAC00-\uD7A3]{1,2}/);return m?m[0]:'';}
 /* 가사에 쓰인 글자 종류 세기 */
 function lyricScript(r){
@@ -1046,7 +1046,44 @@ function harvestAliases(records,artist){
     parts.forEach(p=>{if(!want.includes(nameKey(p))&&p.length<=40&&!out.some(o=>nameKey(o)===nameKey(p)))out.push(p);});});
   return out.slice(0,3);
 }
-const artistMatch=(r,artist,aliases)=>artist?Math.max(nameMatch(r.artistName,artist),...(aliases||[]).map(a=>nameMatch(r.artistName,a))):0;
+/* 한글 → 로마자 (국어의 로마자 표기법 기준, 받침은 단순화): 장하오 → janghao */
+const RR_I=['g','kk','n','d','tt','r','m','b','pp','s','ss','','j','jj','ch','k','t','p','h'],
+  RR_V=['a','ae','ya','yae','eo','e','yeo','ye','o','wa','wae','oe','yo','u','wo','we','wi','yu','eu','ui','i'],
+  RR_F=['','k','k','k','n','n','n','t','l','l','l','l','l','l','l','l','m','p','p','t','t','ng','t','t','k','t','p','t'];
+function romanize(s){return nfc(s).replace(/[가-힣]/g,ch=>{const c=ch.charCodeAt(0)-0xAC00;return RR_I[Math.floor(c/588)]+RR_V[Math.floor(c%588/28)]+RR_F[c%28];});}
+/* 성씨는 실제로 쓰는 영어 표기가 여러 개라 따로 둬요 (장 → jang·chang·zhang) */
+const SURNAME={'김':['kim'],'이':['lee','yi'],'박':['park'],'최':['choi'],'정':['jung','jeong','chung'],'강':['kang'],'조':['cho'],'윤':['yoon'],'장':['jang','chang','zhang'],'임':['lim'],'한':['han'],'오':['oh'],'서':['seo'],'신':['shin'],'권':['kwon'],'황':['hwang','huang'],'안':['ahn'],'송':['song'],'류':['ryu','liu'],'유':['yoo','yu'],'홍':['hong'],'왕':['wang'],'양':['yang'],'손':['son'],'전':['jeon'],'문':['moon'],'백':['baek'],'진':['jin'],'우':['woo']};
+/* 한글 가수 이름을 가사 사이트에서 찾을 영어 표기 후보로: 장하오 → 'zhang hao', 'jang hao', 'janghao' */
+function romanArtistVariants(name){
+  const t=nfc(name).replace(/\s+/g,'');if(!/^[가-힣]{2,8}$/.test(t))return [];
+  const out=[];const add=x=>{if(x&&!out.includes(x))out.push(x);};
+  const sur=SURNAME[t[0]];
+  if(sur&&t.length>=2&&t.length<=4){const rest=romanize(t.slice(1));sur.slice().reverse().forEach(v=>add(v+' '+rest));}
+  add(romanize(t));
+  return out.slice(0,4);
+}
+/* 발음이 비슷한지 (zhang ≈ jang, hao = hao) */
+function soundKey(s){
+  let k=romanize(s).toLowerCase().normalize('NFKD').replace(/[^a-z]/g,'');
+  [['zh','j'],['ch','j'],['z','j'],['sh','s'],['x','s'],['ph','p'],['f','p'],['v','b'],['ck','k'],['c','k'],['q','k'],['l','r'],['w','u'],['y','i'],['eo','o'],['eu','u'],['oo','u'],['ee','i'],['ou','u'],['ae','e']].forEach(([a,b])=>{k=k.split(a).join(b);});
+  return k.replace(/(.)\1+/g,'$1');
+}
+function soundSimilar(a,b){
+  a=soundKey(a);b=soundKey(b);if(a.length<3||b.length<3)return false;if(a===b)return true;
+  const m=a.length,n=b.length;let prev=[...Array(n+1).keys()];
+  for(let i=1;i<=m;i++){const cur=[i];for(let j=1;j<=n;j++)cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=cur;}
+  return 1-prev[n]/Math.max(m,n)>=0.8;
+}
+/* 가수 이름 비교: 같은 표기 2, 포함하거나 발음이 같으면 1 (장하오 ↔ ZHANG HAO) */
+const artistMatch=(r,artist,aliases)=>{
+  if(!artist)return 0;
+  let m=Math.max(nameMatch(r.artistName,artist),...(aliases||[]).map(a=>nameMatch(r.artistName,a)));
+  if(!m&&hasHangul(artist)&&r.artistName&&!hasHangul(r.artistName)){
+    const vs=[artist,...romanArtistVariants(artist)];
+    if(nameParts(r.artistName).some(p=>vs.some(v=>soundSimilar(p,v))))m=1;
+  }
+  return m;
+};
 function cleanName(s){
   s=nfc(s).replace(/\.[a-z0-9]{2,4}$/i,'');
   s=s.replace(/^\s*(track\s*)?\d{1,3}\s*[.\-)\]]\s+/i,'');
@@ -1062,7 +1099,11 @@ function nameCandidates(raw,meta){
   const qm=s.match(/^(.+?)\s*['‘’"“”「『](.+?)['‘’"“”」』]\s*$/);if(qm)add(qm[2],qm[1]);
   const parts=s.split(/\s+[-–—|_]\s+|\s*[「『]\s*|\s*[」』]\s*/).map(x=>x.trim()).filter(Boolean);
   if(parts.length>=2){add(parts.slice(1).join(' '),parts[0]);add(parts[0],parts.slice(1).join(' '));}
-  else{const m=s.match(/^(.+?)-(.+)$/);if(m){add(m[2],m[1]);add(m[1],m[2]);}}
+  else{const m=s.match(/^(.+?)-(.+)$/);if(m){add(m[2],m[1]);add(m[1],m[2]);}
+    /* 'I wanna know 장하오'처럼 영어와 한글이 띄어쓰기로만 붙어 있으면 둘로 나눠요. 낱말이 적은 쪽을 가수로 먼저 봐요 */
+    else{const mx=s.match(/^([^\uAC00-\uD7A3]*[A-Za-z][^\uAC00-\uD7A3]*?)\s+([\uAC00-\uD7A3][\uAC00-\uD7A3\s]*)$/)||s.match(/^([\uAC00-\uD7A3][\uAC00-\uD7A3\s]*?)\s+([^\uAC00-\uD7A3]*[A-Za-z][^\uAC00-\uD7A3]*)$/);
+      if(mx){const a=mx[1].trim(),b=mx[2].trim(),wc=x=>x.split(/\s+/).length;
+        if(wc(b)<wc(a)||(wc(b)===wc(a)&&b.length<=a.length)){add(a,b);add(b,a);}else{add(b,a);add(a,b);}}}}
   add(s,'');
   /* 가수 이름의 괄호 별칭: 아이유(IU) → 아이유 / IU */
   [...out].forEach(o=>{const m=o.artist.match(/^(.*?)\s*\((.+?)\)\s*$/);if(m){add(o.title,m[1]);add(o.title,m[2]);}});
@@ -1166,6 +1207,7 @@ async function searchLyrics(automatic=false){
     if(c.artist)qs.push({track_name:c.title,artist_name:c.artist});
     qs.push({q:[c.title,c.artist].filter(Boolean).join(' ')});
     const pre=hangulPrefix(c.title);if(pre&&c.artist)qs.push({q:pre+' '+c.artist});
+    const ns=nfc(c.title).replace(/\s+/g,'');if(c.artist&&hasHangul(c.title)&&ns!==c.title)qs.push({q:ns+' '+c.artist});
   });
   qs.push({track_name:cands[0].title});
   if(!await run(qs))return;
@@ -1176,6 +1218,11 @@ async function searchLyrics(automatic=false){
     const q2=[];
     aliases.forEach(a=>{q2.push({q:title+' '+a});const pre=hangulPrefix(title);if(pre)q2.push({q:pre+' '+a});q2.push({track_name:title,artist_name:a});});
     if(q2.length&&!await run(q2))return;
+  }
+  /* 3) 그래도 없고 가수 이름이 한글이면, 영어 표기 후보로 찾아요 (장하오 → ZHANG HAO) */
+  if(artist&&!good(rank()[0])&&hasHangul(artist)){
+    const q3=[];romanArtistVariants(artist).forEach(v=>q3.push({q:title+' '+v}));
+    if(q3.length&&!await run(q3))return;
   }
   let data=rank();
   if(!data.some(r=>r._s>=8&&(!artist||r._am>0))&&artist){
