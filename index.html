@@ -349,6 +349,14 @@ details.help ol{margin:8px 0 2px;padding-left:20px;font-size:12.5px;line-height:
   .loopRow .btn{min-height:36px;margin-bottom:6px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* 녹음 */
+.recMeter{height:9px;margin-top:4px}
+.recBig{min-height:66px;font-size:18px;font-weight:900;margin-top:12px}
+.recBig.recOn{color:#fff;text-shadow:0 -1px 0 rgba(0,0,0,.35);background:linear-gradient(180deg,#ff8f85 0%,#ff5b4f 55%,#c9372c 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #7d1e17,0 5px 0 #0a0c0f,0 0 18px rgba(255,91,79,.55);animation:recPulse 1.2s ease-in-out infinite}
+@keyframes recPulse{50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #7d1e17,0 5px 0 #0a0c0f,0 0 4px rgba(255,91,79,.2)}}
+.pcGraph{height:150px;margin-top:10px}
+#pcBody.dim{opacity:.4;pointer-events:none}
 </style>
 </head>
 <body>
@@ -629,6 +637,65 @@ details.help ol{margin:8px 0 2px;padding-left:20px;font-size:12.5px;line-height:
         </div>
       </div>
     </div>
+    <!-- ================= 녹음 ================= -->
+    <div class="panel" data-panel="rec">
+      <div class="card">
+        <div class="ct"><span>Record · 반주 맞춰 녹음</span><span class="val" id="recTime">0:00</span></div>
+        <div class="sub"><span>마이크 소리 크기</span></div>
+        <div class="meter recMeter" aria-hidden="true"><i id="recLv"></i></div>
+        <button class="btn wide recBig" id="recBtn">● 녹음 시작</button>
+        <div class="msg" id="recMsg" role="status" aria-live="polite">이어폰을 끼고 ‘녹음 시작’을 누르세요. 반주가 나오면서 녹음돼요.</div>
+        <div class="g2 mt"><button class="btn small dark" id="recFromTop">반주 처음으로</button><button class="btn small dark" id="recMr">원곡 목소리 빼고 부르기</button></div>
+        <div class="tog"><span>내 목소리 같이 듣기 (이어폰 전용)</span><label class="sw"><input type="checkbox" id="recMon" aria-label="내 목소리 같이 듣기"><span></span></label></div>
+        <details class="help">
+          <summary>반주와 노래가 어긋나게 들릴 때 (싱크 맞추기)</summary>
+          <p class="hint">휴대폰은 소리가 귀에 닿을 때까지, 마이크 소리가 들어올 때까지 시간이 조금 걸려요. 앱이 그 시간만큼 노래를 앞으로 당겨서 맞춰요. 지금: <b id="latNow">기기 추정값 사용 중</b></p>
+          <p class="hint">더 정확하게 하려면 <b>이어폰을 빼고</b> 소리를 키운 뒤 아래 버튼을 누르세요. 스피커로 ‘딱’ 소리가 6번 나고, 마이크로 돌아오는 시간을 재요. 블루투스 이어폰은 이어폰을 휴대폰 마이크에 바짝 대고 누르세요.</p>
+          <div class="g2"><button class="btn small" id="latCal">싱크 자동 측정</button><button class="btn small dark" id="latReset">기본값으로</button></div>
+          <div class="msg" id="latMsg"></div>
+          <p class="hint">측정한 뒤에도 어긋나면, 녹음 후 아래 ‘저장’ 칸의 <b>싱크</b> 노브로 직접 맞추세요.</p>
+        </details>
+        <p class="hint"><b>꼭 이어폰(유선이 가장 좋아요)</b>을 끼고 부르세요. 스피커로 반주를 틀면 반주가 마이크로 다시 들어가서 음정 보정이 틀어질 수 있어요. 블루투스 이어폰은 소리가 늦게 들리고, 마이크까지 쓰면 전화 통화처럼 음질이 떨어질 수 있어요. 녹음 중에는 화면을 끄지 마세요. 한 번에 6분까지 녹음돼요. 소리 탭에서 바꾼 키·빠르기·보컬 삭제도 그대로 반주에 들어가요.</p>
+      </div>
+      <div id="takeArea" hidden>
+        <div class="card">
+          <div class="ct"><span>Pitch · 음정 자동 보정</span><label class="sw"><input type="checkbox" id="pcOn" checked aria-label="음정 보정 켜기"><span></span></label></div>
+          <div id="pcBody">
+            <div class="g3" id="pcPresets"><button class="btn small" data-st data-pc="natural">자연스럽게</button><button class="btn small" data-st data-pc="firm">확실하게</button><button class="btn small" data-st data-pc="robot">로봇 효과</button></div>
+            <div class="sub"><span>노래의 키 (음계)</span><span class="val" id="pcKey">—</span></div>
+            <select class="field" id="pcScale" aria-label="노래의 키"><option value="auto">자동으로 찾기</option><option value="chrom">반음 전부 (키 무시)</option></select>
+            <div class="knobs mt" id="knPc"></div>
+            <canvas id="pcGraph" class="scope pcGraph" aria-label="음정 그래프"></canvas>
+            <div class="msg" id="pcMsg"></div>
+          </div>
+          <p class="hint">그래프의 <b>회색</b>은 부른 음, <b>파란색</b>은 고친 음이에요. <b>강도</b>를 올릴수록 음에 딱 붙고, <b>흔들림 정리</b>를 올리면 바이브레이션까지 평평해져요. 목소리 결(음색)은 그대로 두고 높이만 고쳐요. 음이 뒤집히는 소리(갈라짐) 자체는 고칠 수 없어요.</p>
+        </div>
+        <div class="card">
+          <div class="ct"><span>Tone · 목소리 톤</span></div>
+          <div class="g3" id="tonePresets">
+            <button class="btn small" data-st data-tp="raw">원본 그대로</button><button class="btn small" data-st data-tp="natural">자연스럽게</button><button class="btn small" data-st data-tp="warm">따뜻하게</button>
+            <button class="btn small" data-st data-tp="bright">선명하게</button><button class="btn small" data-st data-tp="ballad">발라드</button><button class="btn small" data-st data-tp="rock">록·파워</button>
+            <button class="btn small" data-st data-tp="hall">콘서트홀</button><button class="btn small" data-st data-tp="echo">에코 많이</button><button class="btn small" data-st data-tp="radio">라디오</button>
+            <button class="btn small" data-st data-tp="double">두 겹</button>
+          </div>
+          <div class="knobs mt" id="knTone"></div>
+          <p class="hint">노브는 위아래로 끌어서 돌리고, 두 번 톡 누르면 처음 값으로 돌아가요. 바꾸는 즉시 아래 ‘들어보기’에 반영돼요.</p>
+        </div>
+        <div class="card">
+          <div class="ct"><span>Mix · 들어보고 저장</span><span class="val" id="pvTime">0:00 / 0:00</span></div>
+          <div class="g2"><button class="btn blue" id="pvPlay">▶ 들어보기 / 일시정지</button><button class="btn dark" id="pvStop">■ 처음으로</button></div>
+          <input type="range" id="pvSeek" class="mt" min="0" max="1" step="0.01" value="0" aria-label="들어보기 위치">
+          <div class="knobs mt" id="knMix"></div>
+          <div class="sub"><span>파일 형식</span></div>
+          <div class="g3" id="recFmt"><button class="btn" data-st data-f="mp3">MP3 320k</button><button class="btn" data-st data-f="wav16">WAV 16bit</button><button class="btn" data-st data-f="wav24">WAV 24bit</button></div>
+          <button class="btn blue wide mt" id="dlMix">반주 + 내 노래 받기</button>
+          <div class="g2 mt"><button class="btn" id="dlVoc">내 노래만 받기</button><button class="btn dark" id="dlRaw">손대지 않은 원본 녹음</button></div>
+          <div class="prog" id="recProg"><i id="recProgBar"></i></div>
+          <div class="msg" id="recDlMsg"></div>
+          <p class="hint"><b>싱크</b>: 노래가 반주보다 늦게 들리면 −쪽, 빠르게 들리면 +쪽으로 돌리세요. 받은 파일에는 음정 보정·톤·크기가 모두 들어가요. ‘손대지 않은 원본 녹음’은 마이크에 들어온 그대로예요.</p>
+        </div>
+      </div>
+    </div>
   </main>
 
   <nav class="tabs" id="tabs">
@@ -636,6 +703,7 @@ details.help ol{margin:8px 0 2px;padding-left:20px;font-size:12.5px;line-height:
     <button data-tab="master"><svg viewBox="0 0 24 24"><path d="M5 20V9M12 20V4M19 20v-7"/><rect x="3" y="11" width="4" height="3"/><rect x="10" y="6" width="4" height="3"/><rect x="17" y="13" width="4" height="3"/></svg>마스터</button>
     <button data-tab="sheet"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 10h18M3 14h18M3 18h18"/><circle cx="9" cy="16" r="2" fill="currentColor"/><path d="M11 16V7"/></svg>악보</button>
     <button data-tab="lyrics"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h13M4 15h16M4 20h10"/></svg>가사</button>
+    <button data-tab="rec"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg>녹음</button>
     <button data-tab="keys"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14"/><path d="M8 5v14M13 5v14M18 5v14"/></svg>건반</button>
     <button data-tab="list"><svg viewBox="0 0 24 24"><path d="M4 6h12M4 12h12M4 18h8M19 5v10"/><path d="M16 15h3"/></svg>목록</button>
     <button data-tab="save"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>저장</button>
@@ -767,7 +835,31 @@ function findChords(bc,down){var a=decodeChords(bc,down,null);if(!CH_CFG.dia)ret
 `;
 const SCOREWORKER="/* ===== 밸런스뮤직 악보 분석 워커 =====\n   입력: 모노 신호(x), 샘플레이트(sr)\n   출력: 음표(초 단위), BPM, 첫 박(origin), 조성                       */\nself.onmessage=function(e){\n  var d=e.data;\n  try{var r=analyze(d.x,d.sr,d.opt||{},d.xb||null);r.done=true;self.postMessage(r);}\n  catch(err){self.postMessage({error:String(err&&err.message||err)});}\n};\nfunction prog(p,msg){self.postMessage({prog:p,msg:msg});}\n\nfunction decimate(x,sr){\n  var D=Math.max(1,Math.round(sr/11025)),fs=sr/D;\n  if(D===1)return {y:x,fs:fs};\n  var T=63,M=31,h=new Float32Array(T),fc=0.45/D,s=0,k;\n  for(k=0;k<T;k++){var n=k-M,v=n===0?2*fc:Math.sin(2*Math.PI*fc*n)/(Math.PI*n);\n    var w=0.42-0.5*Math.cos(2*Math.PI*k/(T-1))+0.08*Math.cos(4*Math.PI*k/(T-1));h[k]=v*w;s+=h[k];}\n  for(k=0;k<T;k++)h[k]/=s;\n  var L=Math.floor(x.length/D),y=new Float32Array(L);\n  for(var j=0;j<L;j++){var c=j*D,acc=0;\n    if(c-M>=0&&c+M<x.length){for(k=0;k<T;k++)acc+=h[k]*x[c+k-M];}\n    else{for(k=0;k<T;k++){var q=c+k-M;if(q>=0&&q<x.length)acc+=h[k]*x[q];}}\n    y[j]=acc;}\n  return {y:y,fs:fs};\n}\n\nfunction makeFFT(N){\n  var bits=Math.round(Math.log(N)/Math.LN2),br=new Uint32Array(N),i,b;\n  for(i=0;i<N;i++){var r=0,x=i;for(b=0;b<bits;b++){r=(r<<1)|(x&1);x>>=1;}br[i]=r;}\n  var cs=new Float64Array(N/2),sn=new Float64Array(N/2);\n  for(i=0;i<N/2;i++){cs[i]=Math.cos(2*Math.PI*i/N);sn[i]=Math.sin(2*Math.PI*i/N);}\n  return function(re,im){var i,j,t;\n    for(i=0;i<N;i++){j=br[i];if(j>i){t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}\n    for(var size=2;size<=N;size<<=1){var half=size>>1,step=N/size;\n      for(i=0;i<N;i+=size){for(var jj=0,k=0;jj<half;jj++,k+=step){\n        var a=i+jj,bb=a+half,wr=cs[k],wi=-sn[k],tr=re[bb]*wr-im[bb]*wi,ti=re[bb]*wi+im[bb]*wr;\n        re[bb]=re[a]-tr;im[bb]=im[a]-ti;re[a]+=tr;im[a]+=ti;}}}};\n}\nfunction median(a){var b=Array.prototype.slice.call(a).sort(function(p,q){return p-q;});var n=b.length;return n?(n%2?b[n>>1]:(b[n/2-1]+b[n/2])/2):0;}\nfunction percentile(a,p){var b=Array.prototype.slice.call(a).sort(function(x,y){return x-y;});return b.length?b[Math.min(b.length-1,Math.floor(p*b.length))]:0;}\n\nfunction analyze(x,sr,opt,xb){\n  prog(0.02,'신호 준비 중…');\n  var dd=decimate(x,sr),y=dd.y,fs=dd.fs;\n  var yb=xb?decimate(xb,sr).y:y;\n  var HOP=256,W=384,FPS=fs/HOP;\n  var tauMin=Math.floor(fs/1100),tauMax=Math.ceil(fs/68);\n  var F=Math.max(0,Math.floor((y.length-W-tauMax-2)/HOP));\n  var f0=new Float32Array(F),conf=new Float32Array(F),rms=new Float32Array(F);\n  var d=new Float64Array(tauMax+2),cm=new Float64Array(tauMax+2);\n  prog(0.05,'멜로디 높이 찾는 중…');\n  for(var j=0;j<F;j++){\n    var o=j*HOP,e=0,i,t;\n    for(i=0;i<W;i++){var v=y[o+i];e+=v*v;}\n    rms[j]=Math.sqrt(e/W);\n    if(rms[j]<1e-4){f0[j]=0;conf[j]=0;continue;}\n    var run=0;cm[0]=1;\n    for(t=1;t<=tauMax;t++){var s=0;for(i=0;i<W;i++){var q=y[o+i]-y[o+i+t];s+=q*q;}d[t]=s;run+=s;cm[t]=run>0?s*t/run:1;}\n    var tau=-1;\n    for(t=tauMin;t<=tauMax;t++){if(cm[t]<0.15){while(t+1<=tauMax&&cm[t+1]<cm[t])t++;tau=t;break;}}\n    if(tau<0){var best=1e9;for(t=tauMin;t<=tauMax;t++){if(cm[t]<best){best=cm[t];tau=t;}}}\n    var c0=cm[tau],a=cm[tau-1]||c0,b=cm[tau+1]||c0,den=2*(a-2*c0+b),tt=tau+(den?(a-b)/den:0);\n    f0[j]=fs/tt;conf[j]=1-c0;\n    if((j&511)===0)prog(0.05+0.55*j/F,'멜로디 높이 찾는 중… '+Math.round(100*j/F)+'%');\n  }\n  /* --- 유성음 판정 --- */\n  var rdb=new Float32Array(F);for(j=0;j<F;j++)rdb[j]=20*Math.log10(rms[j]+1e-9);\n  var ref=percentile(rdb,0.95),gate=ref-(opt.gate||32);\n  var p=new Float32Array(F);\n  for(j=0;j<F;j++){p[j]=(conf[j]>=0.78&&rdb[j]>gate&&f0[j]>=68&&f0[j]<=1100)?69+12*Math.log2(f0[j]/440):0;}\n  /* 메디안 5 */\n  var pm=new Float32Array(F);\n  for(j=0;j<F;j++){if(!p[j]){pm[j]=0;continue;}var w=[];for(var k=j-2;k<=j+2;k++)if(k>=0&&k<F&&p[k])w.push(p[k]);pm[j]=median(w);}\n  /* 옥타브 오류 보정 */\n  for(j=0;j<F;j++){if(!pm[j])continue;var w2=[];for(k=j-12;k<=j+12;k++)if(k>=0&&k<F&&pm[k])w2.push(pm[k]);\n    if(w2.length<5)continue;var md=median(w2),df=pm[j]-md;\n    if(df>10.5&&df<13.5)pm[j]-=12;else if(df<-10.5&&df>-13.5)pm[j]+=12;}\n  prog(0.62,'박자 찾는 중…');\n  /* --- 온셋 엔벨로프 (스펙트럴 플럭스) --- */\n  var NF=512,fft=makeFFT(NF),re=new Float64Array(NF),im=new Float64Array(NF),win=new Float64Array(NF);\n  for(i=0;i<NF;i++)win[i]=0.5-0.5*Math.cos(2*Math.PI*i/NF);\n  var nb=NF/2,prev=new Float64Array(nb),env=new Float32Array(F),low=new Float32Array(F),lowBin=Math.round(200/(fs/NF));\n  for(j=0;j<F;j++){var oo=j*HOP+W/2-NF/2;\n    for(i=0;i<NF;i++){var ix=oo+i;re[i]=(ix>=0&&ix<yb.length?yb[ix]:0)*win[i];im[i]=0;}\n    fft(re,im);var fl=0,lf=0;\n    for(k=1;k<nb;k++){var m=Math.log(1+100*Math.sqrt(re[k]*re[k]+im[k]*im[k])),df2=m-prev[k];if(df2>0){fl+=df2;if(k<=lowBin)lf+=df2;}prev[k]=m;}\n    env[j]=fl;low[j]=lf;}\n  /* 지역 평균 제거 */\n  var hw=Math.round(FPS*0.5),cs=new Float64Array(F+1);for(j=0;j<F;j++)cs[j+1]=cs[j]+env[j];\n  var on=new Float32Array(F);for(j=0;j<F;j++){var a0=Math.max(0,j-hw),a1=Math.min(F,j+hw+1);var mu=(cs[a1]-cs[a0])/(a1-a0);on[j]=Math.max(0,env[j]-mu);}\n  /* --- 템포 (자기상관 + 사전확률) --- */\n  var lagMin=Math.floor(60*FPS/210),lagMax=Math.ceil(60*FPS/55),ac=new Float64Array(lagMax*2+2);\n  for(var L=lagMin;L<=Math.min(lagMax*2,F-1);L++){var s2=0;for(j=0;j+L<F;j++)s2+=on[j]*on[j+L];ac[L]=s2/(F-L);}\n  var bestL=lagMin,bestS=-1;\n  for(L=lagMin;L<=lagMax;L++){var bpmL=60*FPS/L,pri=Math.exp(-0.5*Math.pow(Math.log2(bpmL/112)/0.75,2));\n    var sc=(ac[L]+0.5*(ac[2*L]||0)+0.25*(ac[Math.round(L/2)]||0))*pri;if(sc>bestS){bestS=sc;bestL=L;}}\n  var aa=ac[bestL-1]||0,bb2=ac[bestL],cc=ac[bestL+1]||0,dn=aa-2*bb2+cc,Lf=bestL+(dn<0?0.5*(aa-cc)/dn:0);\n  var bpm=60*FPS/Lf;while(bpm<68)bpm*=2;while(bpm>172)bpm/=2;\n  if(opt.bpm)bpm=opt.bpm;\n  var interp=function(arr,pos){var i0=Math.floor(pos),f=pos-i0;if(i0<0||i0+1>=arr.length)return 0;return arr[i0]*(1-f)+arr[i0+1]*f;};\n  /* BPM 정밀 보정: 곡 전체 박자 격자와 음 시작이 가장 잘 맞는 값 (±2.5%, 0.05 BPM 단위) */\n  if(!opt.bpm){var best2=-1,bb3=bpm;\n    for(var bt=bpm*0.975;bt<=bpm*1.025;bt+=0.05){var Pq=60*FPS/bt,bestPq=-1;\n      for(var phq=0;phq<Pq;phq+=0.5){var sq=0;for(var pq=phq;pq<F;pq+=Pq)sq+=interp(on,pq);if(sq>bestPq)bestPq=sq;}\n      if(bestPq>best2){best2=bestPq;bb3=bt;}}\n    bpm=bb3;var snap=Math.round(bpm*2)/2;if(Math.abs(snap-bpm)<0.12)bpm=snap;}\n  var P=60*FPS/bpm;\n  /* 위상 */\n  var bestPh=0,bestPS=-1;\n  for(var ph=0;ph<P;ph+=0.25){var s3=0;for(var pos=ph;pos<F;pos+=P)s3+=interp(on,pos);if(s3>bestPS){bestPS=s3;bestPh=ph;}}\n  /* 강박(1박) 선택: 화음이 바뀌는 곳 + 저역(킥) + 음 시작 (전체 믹스 기준) */\n  var frameT=function(f){return (f*HOP+W/2)/fs;};\n  var NC=4096,fftC=makeFFT(NC),cr=new Float64Array(NC),ci=new Float64Array(NC),cw=new Float64Array(NC);for(i=0;i<NC;i++)cw[i]=0.5-0.5*Math.cos(2*Math.PI*i/NC);\n  var binPc=new Int8Array(NC/2);for(k=1;k<NC/2;k++){var fq=k*fs/NC;binPc[k]=(fq<70||fq>2200)?-1:((Math.round(12*Math.log2(fq/440))+69)%12+12)%12;}\n  var nBeats=Math.floor((F-bestPh)/P),chroma=[],totChroma=new Float64Array(12),bassChroma=new Float64Array(12);\n  for(var bk=0;bk<nBeats;bk++){var cen=Math.round((frameT(bestPh+bk*P+P/2))*fs),c12=new Float64Array(12);\n    for(i=0;i<NC;i++){var ix2=cen-NC/2+i;cr[i]=(ix2>=0&&ix2<yb.length?yb[ix2]:0)*cw[i];ci[i]=0;}\n    fftC(cr,ci);for(k=1;k<NC/2;k++){if(binPc[k]<0)continue;var mg=Math.sqrt(cr[k]*cr[k]+ci[k]*ci[k]);c12[binPc[k]]+=Math.log(1+50*mg);if(k*fs/NC<220)bassChroma[binPc[k]]+=mg*mg;}\n    var nrm=0;for(i=0;i<12;i++){totChroma[i]+=c12[i];nrm+=c12[i]*c12[i];}nrm=Math.sqrt(nrm)||1;for(i=0;i<12;i++)c12[i]/=nrm;chroma.push(c12);}\n  var chg=new Float64Array(nBeats);for(bk=1;bk<nBeats;bk++){var dot=0;for(i=0;i<12;i++)dot+=chroma[bk][i]*chroma[bk-1][i];chg[bk]=1-dot;}\n  var noteOn=new Float32Array(F);for(j=1;j<F;j++)if(pm[j]&&(!pm[j-1]||Math.abs(pm[j]-pm[j-1])>0.8))noteOn[j]=1;\n  var feat=[[],[],[]],sums=[0,0,0];\n  for(bk=0;bk<nBeats;bk++){var fpos=bestPh+bk*P;var f1=chg[bk],f2=interp(low,fpos),f3=interp(on,fpos);feat[0].push(f1);feat[1].push(f2);feat[2].push(f3);sums[0]+=f1;sums[1]+=f2;sums[2]+=f3;}\n  var bestJ=0,bestJS=-1;\n  for(var jj=0;jj<4;jj++){var sc4=0,cnt=0;for(bk=jj;bk<nBeats;bk+=4){sc4+=1.6*feat[0][bk]/(sums[0]/nBeats+1e-9)+0.8*feat[1][bk]/(sums[1]/nBeats+1e-9)+0.4*feat[2][bk]/(sums[2]/nBeats+1e-9);cnt++;}\n    sc4/=Math.max(1,cnt);if(sc4>bestJS){bestJS=sc4;bestJ=jj;}}\n  var beatSec=60/bpm,bar=4*beatSec,origin=frameT(bestPh+bestJ*P);\n  origin-=Math.floor(origin/bar)*bar;if(origin<0)origin+=bar;\n  prog(0.78,'음표로 나누는 중…');\n  /* --- 음표 분할 (히스테리시스) --- */\n  var q=new Int16Array(F),last=-1;\n  for(j=0;j<F;j++){if(!pm[j]){q[j]=-1;last=-1;continue;}var r=Math.round(pm[j]);if(last>=0&&Math.abs(pm[j]-last)<0.68)r=last;q[j]=r;last=r;}\n  var segs=[],cur=null,gap=0;\n  for(j=0;j<F;j++){\n    if(q[j]<0){gap++;if(cur&&gap>=2){segs.push(cur);cur=null;}continue;}\n    gap=0;\n    if(cur&&cur.n===q[j]){cur.e=j;cur.ps.push(pm[j]);continue;}\n    if(cur)segs.push(cur);cur={n:q[j],s:j,e:j,ps:[pm[j]]};\n  }\n  if(cur)segs.push(cur);\n  /* 짧은 조각 흡수 */\n  var MINF=Math.max(3,Math.round(0.06*FPS)),MINS=Math.max(MINF,Math.round(0.1*FPS));\n  var merged=[];\n  for(i=0;i<segs.length;i++){var sg=segs[i],len=sg.e-sg.s+1,pv=merged[merged.length-1];\n    if(len<MINF&&pv&&sg.s-pv.e<=2){pv.e=sg.e;continue;}\n    if(pv&&pv.n===sg.n&&sg.s-pv.e<=2){pv.e=sg.e;pv.ps=pv.ps.concat(sg.ps);continue;}\n    merged.push(sg);}\n  /* 음 시작 직전의 짧은 저음 잡음(킥·베이스 새어 나옴)은 다음 음의 시작으로 흡수 */\n  for(i=0;i<merged.length-1;i++){var gg=merged[i],nx2=merged[i+1];\n    if(gg.e-gg.s+1<=5&&nx2.s-gg.e<=2&&Math.abs(gg.n-nx2.n)>7&&(nx2.e-nx2.s+1)>=MINF){\n      var s0=nx2.s,bj2=-1,br2=3;for(var jq=Math.max(1,gg.s-1);jq<=s0;jq++){var rs2=rdb[jq]-rdb[jq-1];if(rs2>br2){br2=rs2;bj2=jq;}}\n      nx2.s=bj2>=0?bj2:gg.s;gg.dead=true;}}\n  merged=merged.filter(function(g){return !g.dead;});\n  /* 같은 음 안에서 세기 급상승 → 재타건 분할 */\n  var notes=[];\n  for(i=0;i<merged.length;i++){var g=merged[i];if(g.e-g.s+1<MINF)continue;\n    var pv0=merged[i-1],lim=pv0?pv0.e+1:0,st=g.s;\n    for(var bk2=0;bk2<4&&st-1>=lim&&p[st-1]&&Math.abs(p[st-1]-g.n)<0.6;bk2++)st--;\n    if(st>g.s-4&&st===g.s){for(var bk3=1;bk3<=3&&g.s-bk3>=lim;bk3++){if(p[g.s-bk3]&&Math.abs(p[g.s-bk3]-g.n)<0.6)st=g.s-bk3;}}\n    var bestR=2,bj=-1;for(var jr=Math.max(lim+1,st-5);jr<=st;jr++){var rise=rdb[jr]-rdb[jr-1];if(rise>bestR){bestR=rise;bj=jr;}}\n    if(bj>=0&&bj<st)st=bj;\n    if(pv0&&st<=pv0.e){st=pv0.e+1;}\n    g.s0=st;\n  }\n  for(i=0;i<merged.length;i++){var g=merged[i];if(g.e-g.s+1<MINF)continue;\n    var st=g.s0!=null?g.s0:g.s,ra=false;\n    /* 같은 음을 다시 부른 곳(소리가 잠깐 끊겼다 다시 커짐)에서 나눔. 나눈 뒤 MINF 프레임 동안은 다시 나누지 않음 */\n    for(j=g.s+MINF;j<=g.e-MINF;j++){var mn=Math.min(rdb[j-1],rdb[j-2],rdb[j-3]);if(rdb[j]-mn>7&&on[j]>0&&j-st>=MINS&&g.e+1-j>=MINS){notes.push({midi:g.n,t0:frameT(st),t1:frameT(j),ra:ra});st=j;ra=true;j+=MINF-1;}}\n    notes.push({midi:Math.round(median(g.ps.length?g.ps:[g.n])),t0:frameT(st),t1:frameT(g.e+1),ra:ra});\n  }\n  /* 음표 단위 옥타브 오류 보정 (긴 음들만 문맥으로 사용) */\n  var preOct=opt.debug?notes.map(function(n){return [Math.round(n.t0*100)/100,Math.round((n.t1-n.t0)*100)/100,n.midi];}):null;\n  var longIdx=[];notes.forEach(function(n,i){if(n.t1-n.t0>=0.13)longIdx.push(i);});\n  for(var pass=0;pass<2;pass++)for(i=0;i<notes.length;i++){\n    var mi0=notes[i].midi,before=[],after=[];\n    for(var qa=i-1;qa>=0&&before.length<4;qa--)if(notes[qa].t1-notes[qa].t0>=0.13&&notes[qa].midi!==mi0)before.unshift(qa);\n    for(var qb=i+1;qb<notes.length&&after.length<4;qb++)if(notes[qb].t1-notes[qb].t0>=0.13&&notes[qb].midi!==mi0)after.push(qb);\n    var ctxN=before.concat(after).filter(function(q){return Math.abs(notes[q].t0-notes[i].t0)<4;}).map(function(q){return notes[q].midi;});\n    if(ctxN.length<2||notes[i].t1-notes[i].t0<0.13)continue;var md2=median(ctxN),mi=notes[i].midi;\n    var pvL=before.length?notes[before[before.length-1]].midi:null,nxL=after.length?notes[after[0]].midi:null;\n    var nb=[pvL,nxL].filter(function(v){return v!=null;});if(!nb.length)continue;\n    var up=nb.every(function(v){return v-mi>=8&&Math.abs(v-(mi+12))<=5;})&&md2-mi>=7;\n    var dn=nb.every(function(v){return mi-v>=8&&Math.abs(v-(mi-12))<=5;})&&mi-md2>=7;\n    if(up)notes[i].midi+=12;else if(dn)notes[i].midi-=12;}\n  /* 유령 음 제거: 짧고 앞뒤 음과 크게 떨어진 음, 멜로디보다 한참 낮은 짧은 음 */\n  var wsum=0,ws=[];notes.forEach(function(n){ws.push([n.midi,n.t1-n.t0]);});\n  ws.sort(function(a,b){return a[0]-b[0];});var tot=0;ws.forEach(function(w){tot+=w[1];});var acc2=0,medM=60;for(i=0;i<ws.length;i++){acc2+=ws[i][1];if(acc2>=tot/2){medM=ws[i][0];break;}}\n  /* 음마다 소리 크기(유성음 프레임 평균 dB) */\n  var lvOf=function(n){var a=Math.max(0,Math.floor((n.t0*fs-W/2)/HOP)),b=Math.min(F-1,Math.ceil((n.t1*fs-W/2)/HOP)),s=0,c=0;for(var q=a;q<=b;q++){if(pm[q]){s+=rdb[q];c++;}}return c?s/c:-120;};\n  var lvs=notes.map(function(n){return [lvOf(n),n.t1-n.t0];}).sort(function(a,b){return a[0]-b[0];}),lvTot=0,lvAcc=0,medLv=-120;\n  lvs.forEach(function(w){lvTot+=w[1];});for(i=0;i<lvs.length;i++){lvAcc+=lvs[i][1];if(lvAcc>=lvTot/2){medLv=lvs[i][0];break;}}\n  /* 두 음 사이에서 소리가 확 줄었다가(6dB 넘게) 다시 커졌으면 = 같은 음을 다시 부른 것 */\n  var fIdx=function(t){return Math.round((t*fs-W/2)/HOP);};\n  var dipBetween=function(t1,t0){var a=Math.max(1,fIdx(t1)-1),b=Math.min(F-2,fIdx(t0)+1);if(b<a)return false;var mn=1e9;for(var q=a;q<=b;q++)if(rdb[q]<mn)mn=rdb[q];\n    var l=rdb[Math.max(0,a-2)],r=rdb[Math.min(F-1,b+2)];return Math.min(l,r)-mn>6;};\n  var keep=[];\n  for(i=0;i<notes.length;i++){var n=notes[i],dur=n.t1-n.t0,pv=notes[i-1],nx=notes[i+1];\n    if(dur<0.4&&lvOf(n)<medLv-18)continue;\n    var far=function(o){return !o||Math.abs(o.midi-n.midi)>5||Math.abs(o.t0-n.t0)>1.2;};\n    if(dur<0.13&&far(pv)&&far(nx))continue;\n    if(n.midi<medM-13&&dur<0.3)continue;\n    if(n.midi>medM+19&&dur<0.3)continue;\n    keep.push(n);}\n  /* 남은 짧은 틈 메우기 (같은 음이 잘게 끊긴 경우 합침) */\n  var merged2=[];keep.forEach(function(n){var pv=merged2[merged2.length-1];if(pv&&pv.midi===n.midi&&n.t0-pv.t1<0.06&&!n.ra&&!dipBetween(pv.t1,n.t0)){pv.t1=n.t1;}else merged2.push({midi:n.midi,t0:n.t0,t1:n.t1,ra:!!n.ra});});\n  notes=merged2;\n  /* 문맥 기준 유령 음 제거: 짧은데 주변 멜로디(±4음) 중앙값과 7반음 넘게 떨어진 음 */\n  var ctxMed=function(arr,i){var c=[];for(var q=Math.max(0,i-4);q<=Math.min(arr.length-1,i+4);q++)if(q!==i)c.push(arr[q].midi);return c.length>=3?median(c):null;};\n  notes=notes.filter(function(n,i,arr){var md=ctxMed(arr,i);return !(md!=null&&n.t1-n.t0<0.13&&Math.abs(n.midi-md)>7&&Math.abs(Math.abs(n.midi-md)-12)>1.5);});\n  var merged3=[];notes.forEach(function(n){var pv=merged3[merged3.length-1];if(pv&&pv.midi===n.midi&&n.t0-pv.t1<0.03&&n.t1-n.t0<0.12&&!n.ra&&!dipBetween(pv.t1,n.t0)){pv.t1=n.t1;}else merged3.push(n);});notes=merged3;\n  /* 첫 마디 위치: 첫 강박보다 앞에 음이 있으면(곡이 0초 바로 앞 박에서 시작하거나 못갖춘마디) 한 마디 앞을 1마디로 */\n  if(notes.length){var firstT=notes[0].t0;for(i=1;i<notes.length;i++)if(notes[i].t0<firstT)firstT=notes[i].t0;\n    if(firstT<origin-0.25*beatSec)origin-=bar;}\n  notes=notes.map(function(n){return {midi:n.midi,t0:n.t0,t1:n.t1};});\n  /* --- 조성 (Krumhansl) --- */\n  var maj=[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],min=[6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];\n  var hist=new Float64Array(12);notes.forEach(function(n){hist[((n.midi%12)+12)%12]+=n.t1-n.t0;});\n  var hs=0,cs2=0;for(i=0;i<12;i++){hs+=hist[i];cs2+=totChroma[i];}\n  var bs=0;for(i=0;i<12;i++)bs+=bassChroma[i];\n  if(cs2>0){for(i=0;i<12;i++)hist[i]=hist[i]/(hs||1)+1.5*totChroma[i]/cs2+(bs>0?1.5*bassChroma[i]/bs:0);}\n  var key=bestKey(hist,maj,min);\n  /* 나란한조(장/단) 구분: 강박에서 으뜸화음이 얼마나 울리는지 비교 */\n  if(chroma.length>8){var db=new Float64Array(12);for(var q2=bestJ;q2<chroma.length;q2+=4)for(i=0;i<12;i++)db[i]+=chroma[q2][i];\n    var triad=function(t,mode){return db[t%12]+db[(t+(mode==='major'?4:3))%12]+db[(t+7)%12]+(bs>0?3*bassChroma[t%12]/bs*chroma.length/4:0);};\n    var alt=key.mode==='major'?{tonic:(key.tonic+9)%12,mode:'minor'}:{tonic:(key.tonic+3)%12,mode:'major'};\n    if(triad(alt.tonic,alt.mode)>triad(key.tonic,key.mode)*1.04){alt.r=key.r;key=alt;}}\n  /* --- 코드(화음): 박마다 크로마 → 코드 줄 --- */\n  var chords=[];\n  if(!opt.noChords&&typeof beatChroma==='function'){try{prog(0.9,'코드 찾는 중…');var cb=[];for(bk=0;bk<=nBeats;bk++)cb.push(frameT(bestPh+bk*P));\n    var bcx=beatChroma(yb,fs,cb,makeFFT(8192),8192),cs3=findChords(bcx.beats,bestJ);\n    chords=cs3.map(function(g){return {t0:cb[g.b0],t1:cb[g.b1],root:g.root,q:g.q,bass:g.bass};});}catch(ce){chords=[];}}\n  var voiced=0;for(j=0;j<F;j++)if(pm[j])voiced++;\n  prog(1,'완료');\n  var dbg=opt.debug?{p:Array.from(p),pm:Array.from(pm),rdb:Array.from(rdb),conf:Array.from(conf),f0:Array.from(f0),fps:FPS,W:W,HOP:HOP,fs:fs,preOct:preOct,segs:merged.map(function(g){return [g.n,g.s,g.e,g.s0];})}:null;\n  return {notes:notes,chords:chords,bpm:Math.round(bpm*100)/100,origin:origin,key:key,voiced:F?voiced/F:0,frames:F,dbg:dbg};\n}\nfunction bestKey(h,maj,min){\n  function corr(a,b){var ma=0,mb=0,i;for(i=0;i<12;i++){ma+=a[i];mb+=b[i];}ma/=12;mb/=12;var n=0,da=0,db=0;for(i=0;i<12;i++){n+=(a[i]-ma)*(b[i]-mb);da+=(a[i]-ma)*(a[i]-ma);db+=(b[i]-mb)*(b[i]-mb);}return da&&db?n/Math.sqrt(da*db):0;}\n  var best={tonic:0,mode:'major',r:-2};\n  for(var t=0;t<12;t++){var rm=[],rn=[];for(var i=0;i<12;i++){rm.push(maj[(i-t+12)%12]);rn.push(min[(i-t+12)%12]);}\n    var a=corr(h,rm),b=corr(h,rn);if(a>best.r)best={tonic:t,mode:'major',r:a};if(b>best.r)best={tonic:t,mode:'minor',r:b};}\n  return best;\n}\n";
 const HELPER_PY="#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\n\"\"\"\n밸런스뮤직 PC 도우미 (bm_helper.py)\n- YouTube 등 영상 주소를 MP4 또는 WAV로 받아 앱에 바로 넘겨줍니다.\n- 같은 폴더의 index.html 을 http://localhost:8765 에서 열어줍니다.\n\n처음 실행하면 필요한 것(yt-dlp, yt-dlp-ejs, Deno, ffmpeg)을 자동으로 설치합니다.\n사용법:  python bm_helper.py            (이 PC에서만 사용)\n         python bm_helper.py --lan      (같은 와이파이의 다른 기기도 접속 허용)\n         python bm_helper.py --port 9000\n         python bm_helper.py --no-update  (시작할 때 업데이트 확인 안 함)\n본인 영상이거나 다운로드 권한이 있는 영상만 받으세요.\n\"\"\"\nimport json, os, sys, shutil, subprocess, tempfile, threading, urllib.parse, mimetypes, argparse, glob\nfrom http.server import ThreadingHTTPServer, BaseHTTPRequestHandler\n\nHERE = os.path.dirname(os.path.abspath(__file__))\nVERSION = \"1.0\"\n\n\ndef ensure(pkg, mod=None):\n    mod = mod or pkg\n    try:\n        return __import__(mod)\n    except ImportError:\n        print(f\"[도우미] '{pkg}' 설치 중… (처음 한 번만)\")\n        subprocess.check_call([sys.executable, \"-m\", \"pip\", \"install\", \"--upgrade\", pkg])\n        return __import__(mod)\n\n\ndef find_ffmpeg():\n    exe = shutil.which(\"ffmpeg\")\n    if exe:\n        return exe\n    try:\n        iio = ensure(\"imageio-ffmpeg\", \"imageio_ffmpeg\")\n        return iio.get_ffmpeg_exe()\n    except Exception as e:  # noqa\n        print(\"[도우미] ffmpeg 를 찾지 못했어요:\", e)\n        return None\n\n\ndef update_tools():\n    \"\"\"YouTube는 자주 바뀌어서 시작할 때마다 yt-dlp 를 최신으로 맞춥니다 (실패해도 계속 진행).\"\"\"\n    if \"--no-update\" in sys.argv:\n        return\n    try:\n        print(\"[도우미] yt-dlp 최신 버전 확인 중…\")\n        subprocess.run([sys.executable, \"-m\", \"pip\", \"install\", \"--upgrade\", \"--quiet\", \"yt-dlp\", \"yt-dlp-ejs\"],\n                       timeout=120, check=False)\n    except Exception as e:  # noqa\n        print(\"[도우미] 업데이트 건너뜀:\", e)\n\n\ndef find_js_runtime():\n    \"\"\"2025.11 이후 YouTube 다운로드에는 자바스크립트 실행기(Deno 권장)가 필요합니다.\"\"\"\n    exe = shutil.which(\"deno\")\n    if exe:\n        return exe\n    try:\n        d = ensure(\"deno\")\n        exe = d.find_deno_bin()\n        if exe and os.path.exists(exe):\n            os.environ[\"PATH\"] = os.path.dirname(exe) + os.pathsep + os.environ.get(\"PATH\", \"\")\n            return exe\n    except Exception as e:  # noqa\n        print(\"[도우미] Deno 를 준비하지 못했어요:\", e)\n    for alt in (\"node\", \"qjs\"):\n        exe = shutil.which(alt)\n        if exe:\n            return exe\n    return None\n\n\nupdate_tools()\nyt_dlp = ensure(\"yt-dlp\", \"yt_dlp\")\ntry:\n    ensure(\"yt-dlp-ejs\", \"yt_dlp_ejs\")\nexcept Exception:\n    pass\nFFMPEG = find_ffmpeg()\nJSRT = find_js_runtime()\nLOCK = threading.Lock()\n\n\ndef download(url, fmt):\n    tmp = tempfile.mkdtemp(prefix=\"bm_\")\n    opts = {\n        \"outtmpl\": os.path.join(tmp, \"%(title).120s.%(ext)s\"),\n        \"noplaylist\": True,\n        \"quiet\": True,\n        \"no_warnings\": True,\n        \"restrictfilenames\": False,\n    }\n    if FFMPEG:\n        opts[\"ffmpeg_location\"] = FFMPEG\n    if JSRT and os.path.basename(JSRT).lower().startswith(\"node\"):\n        opts[\"js_runtimes\"] = {\"node\": {\"path\": JSRT}}\n    if fmt == \"wav\":\n        opts[\"format\"] = \"bestaudio/best\"\n        opts[\"postprocessors\"] = [{\"key\": \"FFmpegExtractAudio\", \"preferredcodec\": \"wav\"}]\n    else:\n        opts[\"format\"] = \"bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b\"\n        opts[\"merge_output_format\"] = \"mp4\"\n    with yt_dlp.YoutubeDL(opts) as ydl:\n        info = ydl.extract_info(url, download=True)\n    want = \".wav\" if fmt == \"wav\" else \".mp4\"\n    files = [f for f in glob.glob(os.path.join(tmp, \"*\")) if os.path.isfile(f)]\n    files.sort(key=lambda f: (not f.lower().endswith(want), -os.path.getsize(f)))\n    if not files:\n        raise RuntimeError(\"파일을 만들지 못했어요\")\n    return files[0], tmp, (info or {}).get(\"title\") or \"media\"\n\n\nclass H(BaseHTTPRequestHandler):\n    server_version = \"BMHelper/\" + VERSION\n\n    def cors(self):\n        self.send_header(\"Access-Control-Allow-Origin\", \"*\")\n        self.send_header(\"Access-Control-Allow-Methods\", \"GET, OPTIONS\")\n        self.send_header(\"Access-Control-Allow-Headers\", \"*\")\n        self.send_header(\"Access-Control-Allow-Private-Network\", \"true\")\n        self.send_header(\"Access-Control-Expose-Headers\", \"X-Filename, Content-Length, Content-Disposition\")\n\n    def log_message(self, f, *a):\n        sys.stderr.write(\"[도우미] \" + (f % a) + \"\\n\")\n\n    def do_OPTIONS(self):\n        self.send_response(204)\n        self.cors()\n        self.end_headers()\n\n    def json(self, code, obj):\n        b = json.dumps(obj, ensure_ascii=False).encode(\"utf-8\")\n        self.send_response(code)\n        self.cors()\n        self.send_header(\"Content-Type\", \"application/json; charset=utf-8\")\n        self.send_header(\"Content-Length\", str(len(b)))\n        self.end_headers()\n        self.wfile.write(b)\n\n    def do_GET(self):\n        u = urllib.parse.urlparse(self.path)\n        q = urllib.parse.parse_qs(u.query)\n        if u.path == \"/health\":\n            return self.json(200, {\"ok\": True, \"app\": \"bm-helper\", \"version\": VERSION,\n                                   \"yt_dlp\": getattr(getattr(yt_dlp, \"version\", None), \"__version__\", \"?\"),\n                                   \"ffmpeg\": bool(FFMPEG), \"js_runtime\": os.path.basename(JSRT) if JSRT else None})\n        if u.path == \"/download\":\n            url = (q.get(\"url\") or [\"\"])[0].strip()\n            fmt = (q.get(\"fmt\") or [\"mp4\"])[0]\n            fmt = \"wav\" if fmt == \"wav\" else \"mp4\"\n            if not url.startswith((\"http://\", \"https://\")):\n                return self.json(400, {\"error\": \"http/https 주소를 넣어주세요\"})\n            if not FFMPEG:\n                return self.json(500, {\"error\": \"ffmpeg 가 없어요. 'pip install imageio-ffmpeg' 후 다시 실행하세요\"})\n            tmp = None\n            try:\n                with LOCK:\n                    path, tmp, title = download(url, fmt)\n                size = os.path.getsize(path)\n                name = os.path.basename(path)\n                ctype = \"audio/wav\" if fmt == \"wav\" else (mimetypes.guess_type(name)[0] or \"video/mp4\")\n                self.send_response(200)\n                self.cors()\n                self.send_header(\"Content-Type\", ctype)\n                self.send_header(\"Content-Length\", str(size))\n                self.send_header(\"X-Filename\", urllib.parse.quote(name))\n                self.send_header(\"Content-Disposition\", \"attachment; filename*=UTF-8''\" + urllib.parse.quote(name))\n                self.end_headers()\n                with open(path, \"rb\") as f:\n                    shutil.copyfileobj(f, self.wfile, 1024 * 256)\n            except Exception as e:  # noqa\n                msg = str(e).replace(\"\\x1b\", \"\")\n                try:\n                    self.json(500, {\"error\": msg[:400]})\n                except Exception:\n                    pass\n            finally:\n                if tmp:\n                    shutil.rmtree(tmp, ignore_errors=True)\n            return\n        # 앱 파일 제공\n        rel = u.path.lstrip(\"/\") or \"index.html\"\n        full = os.path.normpath(os.path.join(HERE, rel))\n        if not full.startswith(HERE) or not os.path.isfile(full):\n            if rel == \"index.html\":\n                b = \"index.html 을 bm_helper.py 와 같은 폴더에 두세요.\".encode(\"utf-8\")\n                self.send_response(404)\n                self.send_header(\"Content-Type\", \"text/plain; charset=utf-8\")\n                self.send_header(\"Content-Length\", str(len(b)))\n                self.end_headers()\n                self.wfile.write(b)\n                return\n            return self.json(404, {\"error\": \"not found\"})\n        with open(full, \"rb\") as f:\n            b = f.read()\n        self.send_response(200)\n        self.send_header(\"Content-Type\", (mimetypes.guess_type(full)[0] or \"application/octet-stream\") + (\"; charset=utf-8\" if full.endswith(\".html\") else \"\"))\n        self.send_header(\"Content-Length\", str(len(b)))\n        self.send_header(\"Cache-Control\", \"no-store\")\n        self.end_headers()\n        self.wfile.write(b)\n\n\ndef main():\n    ap = argparse.ArgumentParser()\n    ap.add_argument(\"--port\", type=int, default=8765)\n    ap.add_argument(\"--lan\", action=\"store_true\", help=\"같은 네트워크의 다른 기기 접속 허용\")\n    ap.add_argument(\"--no-update\", action=\"store_true\", help=\"시작할 때 yt-dlp 업데이트 확인 안 함\")\n    a = ap.parse_args()\n    host = \"0.0.0.0\" if a.lan else \"127.0.0.1\"\n    srv = ThreadingHTTPServer((host, a.port), H)\n    print(f\"[도우미] 준비 완료!  브라우저에서  http://localhost:{a.port}  를 여세요.  (끝내려면 Ctrl+C)\")\n    print(f\"[도우미] yt-dlp {getattr(getattr(yt_dlp, 'version', None), '__version__', '?')} · ffmpeg {'있음' if FFMPEG else '없음'} · JS 실행기 {os.path.basename(JSRT) if JSRT else '없음(YouTube가 막힐 수 있음)'}\")\n    try:\n        srv.serve_forever()\n    except KeyboardInterrupt:\n        pass\n\n\nif __name__ == \"__main__\":\n    main()\n";
-let wkURL=null;const wURL=()=>wkURL||(wkURL=URL.createObjectURL(new Blob([WORKLET],{type:'application/javascript'})));
+const RECPROC=`/* ========== 녹음기: 마이크(입력 0)와 들리는 반주(입력 1)를 같은 순간에 함께 담음 ========== */
+class BMRecorder extends AudioWorkletProcessor{
+  constructor(){super();this.B=8192;this.on=false;this.lvN=0;this.lv=0;this.reset();
+    this.port.onmessage=e=>{const d=e.data;
+      if(d==='start'){this.reset();this.on=true;this.first=true;}
+      else if(d==='stop'){if(this.on){this.flush();this.on=false;}this.port.postMessage({end:currentFrame});}};}
+  reset(){this.m=new Float32Array(this.B);this.l=new Float32Array(this.B);this.r=new Float32Array(this.B);this.n=0;}
+  flush(){if(!this.n)return;const m=this.m.slice(0,this.n),l=this.l.slice(0,this.n),r=this.r.slice(0,this.n);
+    this.port.postMessage({m,l,r},[m.buffer,l.buffer,r.buffer]);this.reset();}
+  process(inputs){
+    const mic=inputs[0]||[],bk=inputs[1]||[],m0=mic[0],b0=bk[0],b1=bk[1]||bk[0];
+    const n=(m0&&m0.length)||(b0&&b0.length)||128;
+    if(this.on&&this.first){this.first=false;this.port.postMessage({started:currentFrame});}
+    for(let i=0;i<n;i++){
+      const v=m0?m0[i]:0,a=v<0?-v:v;if(a>this.lv)this.lv=a;
+      if(this.on){this.m[this.n]=v;this.l[this.n]=b0?b0[i]:0;this.r[this.n]=b1?b1[i]:0;
+        if(++this.n===this.B)this.flush();}
+    }
+    this.lvN+=n;if(this.lvN>=2048){this.lvN=0;this.port.postMessage({lv:this.lv});this.lv=0;}
+    return true;
+  }
+}
+registerProcessor('bm-recorder',BMRecorder);
+`;
+let wkURL=null,wkReadyP=null;const wURL=()=>wkURL||(wkURL=URL.createObjectURL(new Blob([WORKLET,'\n',RECPROC],{type:'application/javascript'})));
 const SPEC_N=4096;
 window.__bm={};
 
@@ -977,7 +1069,7 @@ function initAudio(){
   const noWorklet=()=>{workletOK=false;if(curMode!=='orig')say('이 환경에서는 보컬 분리를 쓸 수 없어요. https 주소로 열어주세요.',6000);
     $('#keyHint').textContent='이 환경에서는 피치 변경을 쓸 수 없어요. https 주소로 열어주세요.';$('#spdHint').textContent='이 환경에서는 음정 유지를 쓸 수 없어서 테이프 방식으로 동작해요.';applyPitch();};
   if(ctx.audioWorklet){
-    ctx.audioWorklet.addModule(wURL()).then(()=>{
+    (wkReadyP=ctx.audioWorklet.addModule(wURL())).then(()=>{
       const opt={numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit'};
       const p=new AudioWorkletNode(ctx,'pitch-shifter',opt);modeBus.connect(p);p.connect(wet);N.pitch=p;
       const sp=new AudioWorkletNode(ctx,'spectral-split',Object.assign({processorOptions:sepParams()},opt));
@@ -2602,6 +2694,594 @@ addEventListener('keydown',e=>{if(e.repeat||/^(INPUT|TEXTAREA|SELECT)$/.test(e.t
 addEventListener('keyup',e=>{const o=KEYMAP[e.key];if(o==null)return;noteOff('k'+e.key,12*(kbOct+1)+o);});
 buildKeys();
 
+/* ================= 녹음 (반주 맞춰 부르기 · 음정 보정 · 톤 · 저장) ================= */
+const REC={stream:null,src:null,node:null,mon:null,on:false,busy:false,chunks:[],t0:0,timer:0,endRes:null,lvHold:0,mode:'take'};
+let take=null,recFmt=LS.get('recFmt','mp3'),pcOn=LS.get('pcOn',true),recLatMeasured=LS.get('recLatMeasured',null);
+const REC_MAX=6*60; /* 휴대폰 메모리를 생각해 한 번에 6분까지 */
+const recMsg=m=>{$('#recMsg').textContent=m;};
+/* 기기가 알려주는 지연(초): 반주가 귀에 닿는 시간 + 목소리가 녹음기에 닿는 시간 */
+function reportedLatency(){
+  let out=ctx&&ctx.outputLatency;if(!(out>0))out=(ctx&&ctx.baseLatency>0?ctx.baseLatency:0.01)+0.01;
+  let inp=0.01;try{const tr=REC.stream&&REC.stream.getAudioTracks()[0],s=tr&&tr.getSettings&&tr.getSettings();if(s&&s.latency>0)inp=s.latency;}catch(e){}
+  return out+inp;
+}
+function latText(){return recLatMeasured!=null?'측정값 '+Math.round(recLatMeasured*1000)+'ms':'기기 추정값 사용 중';}
+async function micOpen(){
+  if(REC.stream)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('이 브라우저는 마이크 녹음을 지원하지 않아요. 크롬이나 사파리 최신판으로 열어주세요');
+  initAudio();if(ctx.state!=='running')await ctx.resume().catch(()=>{});
+  if(wkReadyP)await wkReadyP.catch(()=>{});
+  if(!workletOK)throw new Error('이 환경에서는 녹음을 쓸 수 없어요. https 주소로 열어주세요');
+  const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:{ideal:1}},video:false});
+  try{
+    REC.src=ctx.createMediaStreamSource(st);
+    REC.node=new AudioWorkletNode(ctx,'bm-recorder',{numberOfInputs:2,numberOfOutputs:1,outputChannelCount:[1],channelCount:2,channelCountMode:'explicit'});
+  }catch(e){st.getTracks().forEach(t=>t.stop());throw new Error('이 브라우저에서는 마이크와 재생을 함께 쓸 수 없어요. 크롬으로 열어주세요');}
+  REC.stream=st;
+  REC.src.connect(REC.node,0,0);N.outBus.connect(REC.node,0,1);REC.node.connect(N.sink);
+  REC.mon=ctx.createGain();REC.mon.gain.value=$('#recMon').checked?1:0;REC.src.connect(REC.mon);REC.mon.connect(ctx.destination);
+  REC.node.port.onmessage=e=>{const d=e.data||{};
+    if(d.lv!=null){REC.lvHold=Math.max(d.lv,REC.lvHold*.85);const w=clamp((lin2db(REC.lvHold)+54)/54*100,0,100);const b=$('#recLv');b.style.width=w+'%';b.classList.toggle('hot',REC.lvHold>.89);}
+    if(d.started!=null)REC.startFrame=d.started;
+    if(d.m)REC.chunks.push(d);
+    if(d.end!=null&&REC.endRes){const r=REC.endRes;REC.endRes=null;r();}
+  };
+  st.getAudioTracks().forEach(t=>t.addEventListener('ended',()=>{if(REC.on)recStop();micClose();recMsg('마이크 연결이 끊겼어요.');}));
+}
+function micClose(){
+  if(REC.stream)REC.stream.getTracks().forEach(t=>t.stop());
+  [REC.src,REC.node,REC.mon].forEach(n=>{try{n&&n.disconnect();}catch(e){}});
+  try{N.outBus&&REC.node&&N.outBus.disconnect(REC.node);}catch(e){}
+  REC.stream=REC.src=REC.node=REC.mon=null;$('#recLv').style.width='0%';
+}
+function micErr(e){
+  const n=e&&e.name;
+  if(n==='NotAllowedError'||n==='SecurityError')return '마이크 사용이 막혀 있어요. 주소창 왼쪽 자물쇠(또는 aA) → 마이크 → 허용으로 바꾼 뒤 다시 눌러주세요.';
+  if(n==='NotFoundError'||n==='OverconstrainedError')return '마이크를 찾지 못했어요. 이어폰 마이크나 휴대폰 마이크가 연결돼 있는지 확인해 주세요.';
+  if(n==='NotReadableError')return '다른 앱이 마이크를 쓰고 있어요. 통화·녹음 앱을 끄고 다시 눌러주세요.';
+  return (e&&e.message)||String(e);
+}
+function stopRecCapture(){return new Promise(res=>{if(!REC.node){res();return;}REC.endRes=res;REC.node.port.postMessage('stop');setTimeout(()=>{if(REC.endRes){REC.endRes=null;res();}},1500);});}
+/* 조각을 하나로 이으면서 다 쓴 조각은 바로 버림 (메모리를 두 배로 쓰지 않게) */
+function joinInto(key,o){let p=0;REC.chunks.forEach(c=>{const a=c[key];if(!a)return;o.set(a,p);p+=a.length;c[key]=null;});return o;}
+function chunkLen(){let n=0;REC.chunks.forEach(c=>n+=c.m?c.m.length:0);return n;}
+function joinChunks(key){return joinInto(key,new Float32Array(chunkLen()));}
+async function recStart(){
+  if(REC.busy||REC.on)return;
+  if(take&&!take.saved&&!confirm('지금 녹음을 아직 받지 않았어요. 새로 녹음하면 지워져요. 새로 녹음할까요?'))return;
+  REC.busy=true;recMsg('마이크 켜는 중…');
+  try{await micOpen();}catch(e){REC.busy=false;recMsg(micErr(e));return;}
+  pvStop();REC.chunks=[];REC.mode='take';REC.on=true;REC.busy=false;REC.t0=performance.now();
+  REC.lat=recLatMeasured!=null?recLatMeasured:reportedLatency();
+  REC.trackName=(curTrack()&&curTrack().name)||'';
+  REC.node.port.postMessage('start');
+  if(P.buf&&!P.playing)P.play();
+  const b=$('#recBtn');b.classList.add('recOn');b.textContent='■ 녹음 멈추기';
+  recMsg(P.buf?'녹음 중이에요. 반주에 맞춰 부르세요.':'녹음 중이에요. (불러온 반주가 없어서 목소리만 담아요)');
+  clearInterval(REC.timer);REC.timer=setInterval(()=>{const s=(performance.now()-REC.t0)/1000;$('#recTime').textContent=fmt(s);if(s>=REC_MAX){recStop();recMsg('한 번에 6분까지 녹음돼요. 여기까지 담았어요.');}},250);
+}
+async function recStop(){
+  if(!REC.on)return;REC.on=false;clearInterval(REC.timer);
+  await stopRecCapture();
+  if(P.playing)P.pause();
+  const b=$('#recBtn');b.classList.remove('recOn');b.textContent='● 녹음 시작';
+  micClose();const n=chunkLen();
+  if(n<ctx.sampleRate*0.5){REC.chunks=[];recMsg('녹음이 너무 짧아요. 다시 눌러 녹음해 주세요.');return;}
+  const bBuf=ctx.createBuffer(2,n,ctx.sampleRate),L=joinInto('l',bBuf.getChannelData(0)),R=joinInto('r',bBuf.getChannelData(1)),mic=joinChunks('m');REC.chunks=[];
+  let bpk=0;for(let i=0;i<L.length;i+=7){const a=Math.abs(L[i])+Math.abs(R[i]);if(a>bpk)bpk=a;}
+  let mpk=0;for(let i=0;i<mic.length;i++){const a=Math.abs(mic[i]);if(a>mpk)mpk=a;}
+  take={sr:ctx.sampleRate,mic,L:bpk>1e-4?L:null,R:bpk>1e-4?R:null,bBuf:bpk>1e-4?bBuf:null,lat:REC.lat,name:REC.trackName,fixed:null,fixKey:'',saved:false,dur:mic.length/ctx.sampleRate,peak:mpk};
+  $('#recTime').textContent=fmt(take.dur);
+  let note='녹음 완료 ('+fmt(take.dur)+'). 아래에서 들어보고 받을 수 있어요.';
+  if(mpk<0.02)note+=' 목소리가 아주 작게 들어왔어요. 마이크를 입 가까이 대고 다시 녹음하면 더 좋아요.';
+  else if(mpk>0.99)note+=' 목소리가 너무 커서 찢어진 곳이 있을 수 있어요. 마이크를 조금 멀리 하고 다시 녹음해 보세요.';
+  recMsg(note);
+  $('#takeArea').hidden=false;mixKnobs.sync.set(0);TONE.sync=0;
+  pvPos=0;updPvTime();voxLatency(take.sr);runFix();
+}
+$('#recBtn').onclick=()=>{REC.on?recStop():recStart();};
+$('#recMon').addEventListener('change',e=>{if(REC.mon)REC.mon.gain.setTargetAtTime(e.target.checked?1:0,ctx.currentTime,.02);if(e.target.checked)say('스피커로 들으면 삐- 소리가 날 수 있어요. 이어폰을 써 주세요.',5000);});
+$('#recMr').onclick=()=>{const b=$('#vmode [data-m="rm"]');if(b)b.click();say('원곡 목소리를 지웠어요 (소리 탭 · 보컬 삭제).',4000);};
+$('#recFromTop').onclick=()=>{if(P.buf){P.seek(0);say('반주를 처음으로 돌렸어요.',3000);}};
+addEventListener('beforeunload',e=>{if(REC.on||(take&&!take.saved)){e.preventDefault();e.returnValue='';}});
+
+/* --- 싱크 자동 측정: 스피커로 '딱' 소리 6번 → 마이크로 돌아오는 시간 --- */
+function findLoopLag(mic,sr,clicks,maxLag){
+  const n=mic.length,E=new Float32Array(n),a=Math.round(sr*0.0005);let prev=0,acc=0;
+  const hp=new Float32Array(n);for(let i=0;i<n;i++){const v=mic[i];hp[i]=v-prev;prev=v;}
+  for(let i=0;i<n;i++){acc+=hp[i]*hp[i];if(i>=a)acc-=hp[i-a]*hp[i-a];E[i]=acc;}
+  const ML=Math.min(maxLag,n-1),score=new Float64Array(ML),per=clicks.map(()=>-1);
+  for(let L=0;L<ML;L++){let s=0;for(const c of clicks){const i=c+L;if(i<n)s+=E[i];}score[L]=s;}
+  let best=0;for(let L=1;L<ML;L++)if(score[L]>score[best])best=L;
+  /* 소리가 처음 올라오는 곳(정점의 30%)으로 당김 */
+  let on=best;while(on>0&&score[on-1]>score[best]*0.3)on--;
+  const sorted=Array.from(score).sort((x,y)=>x-y),med=sorted[sorted.length>>1]||1e-12;
+  /* 딱 소리마다 따로 찾아 서로 맞는지 확인 */
+  let agree=0;clicks.forEach(c=>{let bi=0,bv=-1;for(let L=0;L<ML;L++){const i=c+L;if(i<n&&E[i]>bv){bv=E[i];bi=L;}}if(Math.abs(bi-best)<=sr*0.003)agree++;});
+  return {lag:on,ratio:score[best]/(med+1e-12),agree};
+}
+async function calibrate(){
+  if(REC.on||REC.busy)return;
+  REC.busy=true;const m=$('#latMsg');m.textContent='마이크 켜는 중…';
+  try{await micOpen();}catch(e){REC.busy=false;m.textContent=micErr(e);return;}
+  const was=P.playing;if(was)P.pause();pvStop();
+  REC.chunks=[];REC.mode='cal';
+  REC.startFrame=null;REC.node.port.postMessage('start');
+  await new Promise(r=>setTimeout(r,250));
+  m.textContent='딱 소리를 들려주는 중… (조용히 해 주세요)';
+  const sr=ctx.sampleRate,t0=ctx.currentTime+0.15,times=[];
+  const g=ctx.createGain();g.gain.value=.9;g.connect(ctx.destination);
+  for(let k=0;k<6;k++){const t=t0+k*0.42;times.push(t);const o=ctx.createOscillator();o.type='square';o.frequency.value=1800;const eg=ctx.createGain();
+    eg.gain.setValueAtTime(0,t);eg.gain.linearRampToValueAtTime(1,t+0.0005);eg.gain.setValueAtTime(1,t+0.004);eg.gain.linearRampToValueAtTime(0,t+0.005);o.connect(eg);eg.connect(g);o.start(t);o.stop(t+0.01);}
+  await new Promise(r=>setTimeout(r,(0.15+6*0.42+0.7)*1000));
+  await stopRecCapture();const startFrame=REC.startFrame;
+  const mic=joinChunks('m');REC.chunks=[];micClose();REC.busy=false;REC.mode='take';
+  try{g.disconnect();}catch(e){}
+  if(startFrame==null){m.textContent='측정하지 못했어요. 다시 눌러 주세요.';return;}
+  const clicks=times.map(t=>Math.round(t*sr)-startFrame).filter(c=>c>=0);
+  const r=findLoopLag(mic,sr,clicks,Math.round(sr*0.6));
+  if(r.ratio<8||r.agree<4){m.textContent='딱 소리가 마이크에 잘 안 들어왔어요. 소리를 키우고, 이어폰을 빼서 스피커로 들리게 한 뒤 다시 눌러 주세요. (블루투스 이어폰이면 이어폰을 휴대폰 마이크에 바짝 대고 눌러 주세요)';return;}
+  recLatMeasured=r.lag/sr;LS.set('recLatMeasured',recLatMeasured);
+  m.textContent='측정 완료: '+Math.round(recLatMeasured*1000)+'ms. 다음 녹음부터 이만큼 당겨서 맞춰요.';$('#latNow').textContent=latText();
+}
+$('#latCal').onclick=calibrate;
+$('#latReset').onclick=()=>{recLatMeasured=null;LS.set('recLatMeasured',null);$('#latNow').textContent=latText();$('#latMsg').textContent='기기가 알려주는 값으로 되돌렸어요.';};
+$('#latNow').textContent=latText();
+
+/* --- 음정 보정 (워커) --- */
+const VOCWORKER=`/* ===== 밸런스뮤직 보컬 음정 보정 워커 =====
+   입력: 모노 녹음(x), 샘플레이트(sr), 설정(opt)
+   1) 음 높이 찾기(YIN, FFT)  2) 키 찾기  3) 음 단위로 나누기
+   4) 음마다 가운데 높이를 맞는 음으로 당김(강도) + 흔들림 정리 + 전환 속도
+   5) TD-PSOLA로 목소리 결(포먼트)을 지키며 높이만 바꿈                  */
+function vMakeFFT(N){
+  var bits=Math.round(Math.log(N)/Math.LN2),br=new Uint32Array(N),i,b;
+  for(i=0;i<N;i++){var r=0,x=i;for(b=0;b<bits;b++){r=(r<<1)|(x&1);x>>=1;}br[i]=r;}
+  var cs=new Float64Array(N/2),sn=new Float64Array(N/2);
+  for(i=0;i<N/2;i++){cs[i]=Math.cos(2*Math.PI*i/N);sn[i]=Math.sin(2*Math.PI*i/N);}
+  return function(re,im,inv){var i,j,t;
+    for(i=0;i<N;i++){j=br[i];if(j>i){t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}
+    for(var size=2;size<=N;size<<=1){var half=size>>1,step=N/size;
+      for(i=0;i<N;i+=size){for(var jj=0,k=0;jj<half;jj++,k+=step){
+        var a=i+jj,bb=a+half,wr=cs[k],wi=inv?sn[k]:-sn[k],tr=re[bb]*wr-im[bb]*wi,ti=re[bb]*wi+im[bb]*wr;
+        re[bb]=re[a]-tr;im[bb]=im[a]-ti;re[a]+=tr;im[a]+=ti;}}}};
+}
+function vMedian(a){var b=Array.prototype.slice.call(a).sort(function(p,q){return p-q;});var n=b.length;return n?(n%2?b[n>>1]:(b[n/2-1]+b[n/2])/2):0;}
+function vDecimate(x,sr){
+  var D=Math.max(1,Math.round(sr/16000)),fs=sr/D;
+  if(D===1)return {y:x,fs:fs,D:1};
+  var T=63,M=31,h=new Float32Array(T),fc=0.45/D,s=0,k;
+  for(k=0;k<T;k++){var n=k-M,v=n===0?2*fc:Math.sin(2*Math.PI*fc*n)/(Math.PI*n);
+    var w=0.42-0.5*Math.cos(2*Math.PI*k/(T-1))+0.08*Math.cos(4*Math.PI*k/(T-1));h[k]=v*w;s+=h[k];}
+  for(k=0;k<T;k++)h[k]/=s;
+  var L=Math.floor(x.length/D),y=new Float32Array(L);
+  for(var j=0;j<L;j++){var c=j*D,acc=0;
+    if(c-M>=0&&c+M<x.length){for(k=0;k<T;k++)acc+=h[k]*x[c+k-M];}
+    else{for(k=0;k<T;k++){var q=c+k-M;if(q>=0&&q<x.length)acc+=h[k]*x[q];}}
+    y[j]=acc;}
+  return {y:y,fs:fs,D:D};
+}
+/* 음 높이 찾기: YIN 차이 함수를 FFT 상관으로 빠르게 */
+function vPitchTrack(y,fs,prog){
+  var W=Math.round(0.032*fs),HOP=Math.round(0.008*fs),tauMin=Math.floor(fs/1300),tauMax=Math.ceil(fs/62);
+  var NF=1;while(NF<W+tauMax+1)NF<<=1;
+  var fft=vMakeFFT(NF),re=new Float64Array(NF),im=new Float64Array(NF);
+  var F=Math.max(0,Math.floor((y.length-W-tauMax-1)/HOP)+1);
+  var cs=new Float64Array(y.length+1);for(var i=0;i<y.length;i++)cs[i+1]=cs[i]+y[i]*y[i];
+  var f0=new Float32Array(F),conf=new Float32Array(F),rms=new Float32Array(F);
+  var d=new Float64Array(tauMax+2),cm=new Float64Array(tauMax+2);
+  for(var j=0;j<F;j++){
+    var o=j*HOP,e0=cs[o+W]-cs[o];rms[j]=Math.sqrt(e0/W);
+    if(rms[j]<1e-5){continue;}
+    for(i=0;i<NF;i++){re[i]=i<W?y[o+i]:0;im[i]=(i<W+tauMax&&o+i<y.length)?y[o+i]:0;}
+    fft(re,im,false);
+    /* A=프레임, B=긴 구간. conj(A)*B 의 역변환 = 상관 */
+    for(var k=0;k<=NF/2;k++){var n2=(NF-k)&(NF-1);
+      var ar=(re[k]+re[n2])*0.5,ai=(im[k]-im[n2])*0.5,br=(im[k]+im[n2])*0.5,bi=(re[n2]-re[k])*0.5;
+      var pr=ar*br+ai*bi,pi=ar*bi-ai*br;re[k]=pr;im[k]=pi;if(k>0&&k<NF/2){re[n2]=pr;im[n2]=-pi;}}
+    fft(re,im,true);
+    var run=0,t;cm[0]=1;
+    for(t=1;t<=tauMax;t++){var et=cs[o+t+W]-cs[o+t];var dv=e0+et-2*re[t]/NF;if(dv<0)dv=0;d[t]=dv;run+=dv;cm[t]=run>0?dv*t/run:1;}
+    var tau=-1;
+    for(t=tauMin;t<=tauMax;t++){if(cm[t]<0.15){while(t+1<=tauMax&&cm[t+1]<cm[t])t++;tau=t;break;}}
+    if(tau<0){var best=1e9;for(t=tauMin;t<=tauMax;t++){if(cm[t]<best){best=cm[t];tau=t;}}}
+    var c0=cm[tau],a=tau>1?cm[tau-1]:c0,b=tau<tauMax?cm[tau+1]:c0,den=2*(a-2*c0+b),tt=tau+(den>0?(a-b)/den:0);
+    f0[j]=fs/tt;conf[j]=1-c0;
+    if(prog&&(j&1023)===0)prog(0.05+0.35*j/F);
+  }
+  return {f0:f0,conf:conf,rms:rms,F:F,HOP:HOP,W:W,fps:fs/HOP,fs:fs};
+}
+/* 유성음 판정 + 다듬기 → 프레임마다 미디 음 높이(0=무성) */
+function vClean(tr){
+  var F=tr.F,p=new Float32Array(F),rdb=new Float32Array(F),mx=-200,j,k;
+  for(j=0;j<F;j++){rdb[j]=20*Math.log10(tr.rms[j]+1e-9);if(rdb[j]>mx)mx=rdb[j];}
+  var gate=Math.max(mx-42,-62);
+  for(j=0;j<F;j++){var f=tr.f0[j];p[j]=(tr.conf[j]>=0.72&&rdb[j]>gate&&f>=62&&f<=1300)?69+12*Math.log2(f/440):0;}
+  /* 3칸 중앙값 */
+  var q=new Float32Array(F);
+  for(j=0;j<F;j++){if(!p[j])continue;var w=[];for(k=j-1;k<=j+1;k++)if(k>=0&&k<F&&p[k])w.push(p[k]);q[j]=vMedian(w);}
+  /* 옥타브 튐 보정 */
+  for(j=0;j<F;j++){if(!q[j])continue;var w2=[];for(k=j-10;k<=j+10;k++)if(k>=0&&k<F&&q[k])w2.push(q[k]);
+    if(w2.length<6)continue;var md=vMedian(w2),df=q[j]-md;if(df>10.5&&df<13.5)q[j]-=12;else if(df<-10.5&&df>-13.5)q[j]+=12;}
+  /* 너무 짧은 유성 조각(30ms 미만)은 무성으로 */
+  var minRun=Math.max(3,Math.round(0.03*tr.fps));
+  for(j=0;j<F;){if(!q[j]){j++;continue;}var s=j;while(j<F&&q[j])j++;if(j-s<minRun)for(k=s;k<j;k++)q[k]=0;}
+  return {p:q,rdb:rdb};
+}
+var V_MAJ=[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],V_MIN=[6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
+function vKey(p,rms){
+  var h=new Float64Array(12),j;
+  for(j=0;j<p.length;j++){if(!p[j])continue;var m=p[j],lo=Math.floor(m),fr=m-lo,w=rms[j];
+    h[((lo%12)+12)%12]+=w*(1-fr);h[(((lo+1)%12)+12)%12]+=w*fr;}
+  function corr(a,b){var ma=0,mb=0,i;for(i=0;i<12;i++){ma+=a[i];mb+=b[i];}ma/=12;mb/=12;var n=0,da=0,db=0;
+    for(i=0;i<12;i++){n+=(a[i]-ma)*(b[i]-mb);da+=(a[i]-ma)*(a[i]-ma);db+=(b[i]-mb)*(b[i]-mb);}return da&&db?n/Math.sqrt(da*db):0;}
+  var best={tonic:0,mode:'major',r:-2};
+  for(var t=0;t<12;t++){var rm=[],rn=[];for(var i=0;i<12;i++){rm.push(V_MAJ[(i-t+12)%12]);rn.push(V_MIN[(i-t+12)%12]);}
+    var a=corr(h,rm),b=corr(h,rn);if(a>best.r)best={tonic:t,mode:'major',r:a};if(b>best.r)best={tonic:t,mode:'minor',r:b};}
+  return best;
+}
+/* 음계: 장조=7음, 단조=자연단음계+이끎음(7음 올림) */
+function vScale(key){
+  var s=[false,false,false,false,false,false,false,false,false,false,false,false];
+  if(!key){for(var i=0;i<12;i++)s[i]=true;return s;}
+  var iv=key.mode==='minor'?[0,2,3,5,7,8,10,11]:[0,2,4,5,7,9,11];
+  iv.forEach(function(v){s[(key.tonic+v)%12]=true;});return s;
+}
+/* 맞는 음 고르기: 가장 가까운 반음. 음계 밖 음은 30센트 손해(정확히 부른 반음계 음은 그대로 둠) */
+function vTarget(c,scale){
+  var best=Math.round(c),bc=1e9;
+  for(var n=Math.floor(c)-2;n<=Math.ceil(c)+2;n++){var cost=Math.abs(c-n)+(scale[((n%12)+12)%12]?0:0.3);if(cost<bc){bc=cost;best=n;}}
+  return best;
+}
+/* 음 단위로 나누기 */
+function vSegments(p,fps){
+  var F=p.length,sm=new Float32Array(F),j,k;
+  for(j=0;j<F;j++){if(!p[j])continue;var w=[];for(k=j-2;k<=j+2;k++)if(k>=0&&k<F&&p[k])w.push(p[k]);sm[j]=vMedian(w);}
+  var segs=[],REF=Math.round(0.2*fps),SUS=Math.max(3,Math.round(0.04*fps));
+  for(j=0;j<F;){
+    if(!sm[j]){j++;continue;}
+    var s=j;
+    while(j<F&&sm[j]){
+      /* 지금 음의 기준(앞 200ms 평균)에서 0.8반음 넘게 벗어난 상태가 40ms 이어지면 새 음 */
+      if(j-s>=SUS){var a0=Math.max(s,j-REF),sum=0;for(k=a0;k<j;k++)sum+=sm[k];var ref=sum/(j-a0);
+        var dev=true;for(k=j;k<j+SUS;k++){if(k>=F||!sm[k]||Math.abs(sm[k]-ref)<0.8){dev=false;break;}}
+        if(dev){var lo=1e9,hi=-1e9;for(k=j;k<j+SUS;k++){if(sm[k]<lo)lo=sm[k];if(sm[k]>hi)hi=sm[k];}
+          if(hi-lo<0.7){segs.push({s:s,e:j-1});s=j;}}}
+      j++;
+    }
+    segs.push({s:s,e:j-1});
+  }
+  return {segs:segs,sm:sm};
+}
+/* 0위상 가우시안 다듬기 (무성 구간은 건너뜀) */
+function vSmooth(v,mask,sigma){
+  var F=v.length,o=new Float32Array(F);if(sigma<0.5){o.set(v);return o;}
+  var R=Math.ceil(sigma*3),g=new Float64Array(2*R+1),j,k;for(k=-R;k<=R;k++)g[k+R]=Math.exp(-0.5*k*k/(sigma*sigma));
+  for(j=0;j<F;j++){if(!mask[j]){o[j]=v[j];continue;}var s=0,ws=0;for(k=-R;k<=R;k++){var q=j+k;if(q<0||q>=F||!mask[q])continue;s+=v[q]*g[k+R];ws+=g[k+R];}o[j]=ws?s/ws:v[j];}
+  return o;
+}
+function vCorrection(p,fps,scale,opt){
+  var F=p.length,st=opt.strength==null?0.9:opt.strength,fl=opt.flatten||0,sp=opt.speed==null?80:opt.speed;
+  var sg=vSegments(p,fps),segs=sg.segs,sm=sg.sm,shift=new Float32Array(F),flat=new Float32Array(F),has=new Uint8Array(F),mask=new Uint8Array(F),j,k;
+  for(j=0;j<F;j++)mask[j]=p[j]?1:0;
+  var minLen=Math.round(0.07*fps),notes=[];
+  segs.forEach(function(g){
+    var len=g.e-g.s+1;if(len<minLen)return;
+    var cut=len>=10?Math.floor(len*0.15):0,vals=[];for(k=g.s+cut;k<=g.e-cut;k++)vals.push(sm[k]);
+    var c=vMedian(vals),tg=vTarget(c,scale),sh=(tg-c)*st;
+    for(k=g.s;k<=g.e;k++){shift[k]=sh;has[k]=1;var dv=(c-p[k])*fl;flat[k]=Math.max(-1.5,Math.min(1.5,dv));}
+    notes.push({s:g.s,e:g.e,c:c,t:tg,sh:sh});
+  });
+  /* 짧은 전환 구간: 앞뒤 음의 보정값을 직선으로 이음 */
+  for(j=0;j<F;){
+    if(!mask[j]||has[j]){j++;continue;}
+    var s=j;while(j<F&&mask[j]&&!has[j])j++;
+    var left=s>0&&mask[s-1]?shift[s-1]:null,right=j<F&&mask[j]?shift[j]:null;
+    for(k=s;k<j;k++){var f=(k-s+1)/(j-s+1);shift[k]=left!=null&&right!=null?left+(right-left)*f:(left!=null?left:(right!=null?right:0));}
+  }
+  var sh2=vSmooth(shift,mask,Math.max(0,sp/1000*fps/2.2)),fl2=vSmooth(flat,mask,0.012*fps),corr=new Float32Array(F);
+  for(j=0;j<F;j++)corr[j]=mask[j]?sh2[j]+fl2[j]:0;
+  return {corr:corr,notes:notes};
+}
+/* TD-PSOLA: 유성 구간마다 한 주기 간격의 알갱이를 새 간격으로 다시 겹쳐 놓음 */
+function vPsola(x,sr,frameT,f0At,corrAt,runs,prog){
+  var y=new Float32Array(x.length);y.set(x);
+  var total=0;runs.forEach(function(r){total+=r[1]-r[0];});var done=0;
+  var Tof=function(n){var f=f0At(n/sr);return f>0?sr/f:sr/150;};
+  for(var ri=0;ri<runs.length;ri++){
+    var r0=runs[ri][0],r1=runs[ri][1];if(r1-r0<sr*0.03)continue;
+    /* 1) 분석 표시: 첫 피크 → 한 주기씩, 앞 알갱이와 가장 닮은 곳으로 맞춤 */
+    var T0=Tof(r0),m=r0,mv=-1,n;
+    for(n=r0;n<Math.min(r1,r0+Math.round(T0));n++){var av=Math.abs(x[n]);if(av>mv){mv=av;m=n;}}
+    var marks=[m];
+    while(true){
+      var T=Tof(m),pred=m+T;if(pred>=r1)break;
+      var L=Math.max(8,Math.round(T)),half=L>>1,lo=Math.round(pred-0.12*T),hi=Math.round(pred+0.12*T),bestC=-2,bestN=Math.round(pred);
+      var st=L>256?2:1;
+      for(var cnd=lo;cnd<=hi;cnd++){
+        if(cnd-half<0||cnd+half>=x.length||m-half<0)continue;
+        var s=0,ea=0,eb=0;for(var q=-half;q<half;q+=st){var a=x[m+q],b=x[cnd+q];s+=a*b;ea+=a*a;eb+=b*b;}
+        var cc=s/Math.sqrt(ea*eb+1e-20)-0.3*Math.abs(cnd-pred)/T;if(cc>bestC){bestC=cc;bestN=cnd;}
+      }
+      if(bestN<=m)bestN=m+1;marks.push(bestN);m=bestN;
+    }
+    if(marks.length<3)continue;
+    var A0=marks[0],A1=marks[marks.length-1];
+    var seg0=Math.max(0,A0-Math.round(Tof(A0))*2),seg1=Math.min(x.length,A1+Math.round(Tof(A1))*2);
+    var len=seg1-seg0,out=new Float64Array(len),ws=new Float64Array(len);
+    /* 2) 합성 표시: 새 주기 = 원래 주기 / 비율 */
+    var sPos=A0,ai=0;
+    while(sPos<=A1){
+      while(ai+1<marks.length&&Math.abs(marks[ai+1]-sPos)<=Math.abs(marks[ai]-sPos))ai++;
+      var am=marks[ai],Tl=ai>0?am-marks[ai-1]:marks[1]-marks[0],Tr=ai+1<marks.length?marks[ai+1]-am:Tl,Tg=Math.max(4,Math.min(Tl,Tr));
+      var sh=Math.round(sPos)-am;
+      for(var qq=-Tg;qq<=Tg;qq++){var src=am+qq,dst=am+qq+sh-seg0;if(src<0||src>=x.length||dst<0||dst>=len)continue;
+        var wv=0.5+0.5*Math.cos(Math.PI*qq/Tg);out[dst]+=x[src]*wv;ws[dst]+=wv;}
+      /* 지금 위치의 실제 주기 = 둘러싼 분석 표시 사이 거리 */
+      var bi=ai;if(marks[bi]>sPos&&bi>0)bi--;if(bi>=marks.length-1)bi=marks.length-2;
+      var fr=(sPos-marks[bi])/(marks[bi+1]-marks[bi]),Tp=marks[bi+1]-marks[bi];
+      if(fr>1&&bi+2<marks.length)Tp=marks[bi+2]-marks[bi+1];else if(fr>0.5&&bi+2<marks.length)Tp=Tp+(marks[bi+2]-marks[bi+1]-Tp)*(fr-0.5);
+      else if(fr<0.5&&bi>0)Tp=Tp+(Tp-(marks[bi]-marks[bi-1]))*(fr-0.5);
+      var ratio=Math.pow(2,corrAt(sPos/sr)/12);sPos+=Math.max(4,Tp/ratio);
+    }
+    /* 3) 앞뒤 한 주기 동안 원본과 부드럽게 섞기 */
+    var fa=Math.max(4,Math.round(Tof(A0))),fb=Math.max(4,Math.round(Tof(A1)));
+    for(n=A0;n<=A1;n++){var di=n-seg0;if(di<0||di>=len)continue;
+      var c=1;if(n<A0+fa)c=(n-A0)/fa;if(n>A1-fb)c=Math.min(c,(A1-n)/fb);c=c<0?0:c>1?1:c;c=c*c*(3-2*c);
+      var v=ws[di]>0.3?out[di]/ws[di]:x[n];y[n]=x[n]*(1-c)+v*c;}
+    done+=r1-r0;if(prog)prog(0.55+0.43*done/Math.max(1,total));
+  }
+  return y;
+}
+function vProcess(x,sr,opt,prog){
+  prog=prog||function(){};opt=opt||{};
+  prog(0.02,'목소리 준비 중…');
+  var dd=vDecimate(x,sr);
+  prog(0.05,'음 높이 찾는 중…');
+  var tr=vPitchTrack(dd.y,dd.fs,function(v){prog(v,'음 높이 찾는 중… '+Math.round(v*100)+'%');});
+  var cl=vClean(tr),p=cl.p,F=tr.F,fps=tr.fps,j;
+  var frameT=function(j){return (j*tr.HOP+tr.W/2)/tr.fs;};
+  var voiced=0;for(j=0;j<F;j++)if(p[j])voiced++;
+  var key=vKey(p,tr.rms),useKey=null;
+  if(opt.scale==='auto')useKey=key;else if(opt.scale&&opt.scale!=='chrom'){var sp=String(opt.scale).split(':');useKey={tonic:+sp[0],mode:sp[1]==='minor'?'minor':'major'};}
+  var scale=vScale(useKey);
+  prog(0.45,'틀린 음 찾는 중…');
+  var cr=vCorrection(p,fps,scale,opt),corr=cr.corr;
+  /* 프레임 값 → 시간 함수 */
+  var at=function(arr){return function(t){var fj=(t*tr.fs-tr.W/2)/tr.HOP,j0=Math.floor(fj),f=fj-j0;if(j0<0)return arr[0]||0;if(j0>=F-1)return arr[F-1]||0;
+    var a=arr[j0],b=arr[j0+1];if(!a&&!b)return 0;if(!a)return b;if(!b)return a;return a+(b-a)*f;};};
+  var hz=new Float32Array(F);for(j=0;j<F;j++)hz[j]=p[j]?440*Math.pow(2,(p[j]-69)/12):0;
+  var f0At=at(hz),cAt=function(t){var fj=(t*tr.fs-tr.W/2)/tr.HOP,j0=Math.max(0,Math.min(F-1,Math.round(fj)));return corr[j0]||0;};
+  var cAtL=at(corr);var corrAt=function(t){var v=cAtL(t);return v||cAt(t);};
+  var runs=[];for(j=0;j<F;){if(!p[j]){j++;continue;}var s=j;while(j<F&&p[j])j++;
+    runs.push([Math.max(0,Math.round((frameT(s)-0.004)*sr)),Math.min(x.length,Math.round((frameT(j-1)+0.004)*sr))]);}
+  prog(0.55,'음정 고치는 중…');
+  var y=opt.strength===0&&!opt.flatten?x:vPsola(x,sr,frameT,f0At,corrAt,runs,function(v){prog(v,'음정 고치는 중… '+Math.round(v*100)+'%');});
+  /* 통계 */
+  var nt=cr.notes.filter(function(n){return (n.e-n.s+1)/fps>=0.12;}),off0=0,off1=0,bad0=0,bad1=0,fixed=0;
+  nt.forEach(function(n){var e0=Math.abs(n.c-n.t)*100,e1=Math.abs(n.c+n.sh-n.t)*100;off0+=e0;off1+=e1;if(e0>25)bad0++;if(e1>25)bad1++;if(Math.abs(n.sh)>0.1)fixed++;});
+  /* 그래프용 (초당 50칸) */
+  var step=Math.max(1,Math.round(fps/50)),cv=[];for(j=0;j<F;j+=step)cv.push(p[j]?[Math.round(p[j]*100)/100,Math.round((p[j]+corr[j])*100)/100]:0);
+  prog(1,'완료');
+  return {y:y,key:key,usedKey:useKey,stats:{notes:nt.length,fixed:fixed,bad0:bad0,bad1:bad1,avg0:nt.length?off0/nt.length:0,avg1:nt.length?off1/nt.length:0,voiced:F?voiced/F:0},
+    curve:cv,curveDt:step/fps,notes:nt.map(function(n){return [Math.round(frameT(n.s)*1000)/1000,Math.round(frameT(n.e)*1000)/1000,n.t,Math.round(n.c*100)/100];})};
+}
+if(typeof self!=='undefined'&&typeof importScripts==='function'){
+  self.onmessage=function(e){var d=e.data;
+    try{var r=vProcess(d.x,d.sr,d.opt||{},function(p,m){self.postMessage({prog:p,msg:m});});r.done=true;r.id=d.id;self.postMessage(r,[r.y.buffer]);}
+    catch(err){self.postMessage({error:String(err&&err.message||err),id:d.id});}};
+}
+if(typeof module!=='undefined')module.exports={vProcess:vProcess,vPitchTrack:vPitchTrack,vClean:vClean,vDecimate:vDecimate,vKey:vKey};
+`;
+let vwURL=null,fixTok=0,fixTimer=0,fixWorker=null;
+const PCCFG=[['strength','강도',0,100,85,1,0,v=>v+'%'],['flatten','흔들림 정리',0,100,0,1,0,v=>v+'%'],['speed','전환 속도',0,250,90,1,0,v=>v?v+'ms':'즉시']];
+const PC=Object.assign({strength:85,flatten:0,speed:90,scale:'auto'},LS.get('pc',{}));
+const PC_PRESETS={natural:{strength:85,flatten:0,speed:90},firm:{strength:100,flatten:35,speed:50},robot:{strength:100,flatten:100,speed:0}};
+const pcKnobs={};
+PCCFG.forEach(c=>{pcKnobs[c[0]]=makeKnob($('#knPc'),{key:c[0],label:c[1],min:c[2],max:c[3],def:PC[c[0]],step:c[5],log:false,fmtF:c[7]},v=>{PC[c[0]]=v;$$('#pcPresets button').forEach(b=>b.classList.remove('on'));LS.set('pc',PC);schedFix();});});
+$$('#pcPresets button').forEach(b=>b.onclick=()=>{Object.assign(PC,PC_PRESETS[b.dataset.pc]);PCCFG.forEach(c=>pcKnobs[c[0]].set(PC[c[0]]));$$('#pcPresets button').forEach(x=>x.classList.toggle('on',x===b));LS.set('pc',PC);schedFix();});
+const NOTE_KO=['도','도#','레','레#','미','파','파#','솔','솔#','라','라#','시'],NOTE_EN=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+const keyName=k=>k?NOTE_EN[k.tonic]+(k.mode==='minor'?' 단조':' 장조')+' ('+NOTE_KO[k.tonic]+')':'';
+(()=>{const s=$('#pcScale');for(let t=0;t<12;t++)for(const md of ['major','minor']){const o=document.createElement('option');o.value=t+':'+md;o.textContent=keyName({tonic:t,mode:md});s.appendChild(o);}s.value=PC.scale;if(s.value!==PC.scale){s.value='auto';PC.scale='auto';}})();
+$('#pcScale').addEventListener('change',e=>{PC.scale=e.target.value;LS.set('pc',PC);schedFix();});
+$('#pcOn').checked=pcOn;
+$('#pcOn').addEventListener('change',e=>{pcOn=e.target.checked;LS.set('pcOn',pcOn);$('#pcBody').classList.toggle('dim',!pcOn);if(pcOn)runFix();else{$('#pcMsg').textContent='보정 꺼짐: 녹음한 그대로 들려요.';pvRefresh();}});
+$('#pcBody').classList.toggle('dim',!pcOn);
+function schedFix(){clearTimeout(fixTimer);if(take&&pcOn)fixTimer=setTimeout(runFix,350);}
+function fixKeyStr(){return [PC.strength,PC.flatten,PC.speed,PC.scale].join('|');}
+function runFix(){
+  if(!take||!pcOn)return;const k=fixKeyStr();if(take.fixed&&take.fixKey===k){pvRefresh();return;}
+  const tok=++fixTok,msg=$('#pcMsg');msg.textContent='틀린 음 찾는 중…';
+  if(fixWorker){fixWorker.terminate();fixWorker=null;}
+  let w;try{w=new Worker(vwURL||(vwURL=URL.createObjectURL(new Blob([VOCWORKER],{type:'text/javascript'}))));}catch(e){msg.textContent='이 브라우저에서는 음정 보정을 쓸 수 없어요.';return;}
+  fixWorker=w;const x=take.mic.slice();
+  w.onmessage=e=>{const d=e.data||{};if(tok!==fixTok){w.terminate();return;}
+    if(d.prog!=null){msg.textContent=d.msg||'';return;}
+    w.terminate();if(fixWorker===w)fixWorker=null;
+    if(d.error){msg.textContent='보정하지 못했어요: '+d.error;return;}
+    take.fixed=d.y;take.fixKey=k;take.fixInfo=d;
+    const s=d.stats,kk=d.usedKey||d.key;
+    $('#pcKey').textContent=PC.scale==='auto'?'찾은 키: '+keyName(d.key):(PC.scale==='chrom'?'반음 전부':keyName(kk));
+    if(!s.notes)msg.textContent='노래하는 음을 찾지 못했어요. 목소리가 너무 작거나 반주가 마이크로 많이 들어간 것 같아요.';
+    else msg.textContent='음 '+s.notes+'개 중 '+s.fixed+'개를 고쳤어요. 많이 틀린 음(25센트 넘게): '+s.bad0+'개 → '+s.bad1+'개 · 평균 어긋남 '+Math.round(s.avg0)+'센트 → '+Math.round(s.avg1)+'센트';
+    drawPc();pvRefresh();
+  };
+  w.onerror=()=>{if(tok===fixTok)msg.textContent='보정하지 못했어요.';};
+  w.postMessage({x,sr:take.sr,opt:{strength:PC.strength/100,flatten:PC.flatten/100,speed:PC.speed,scale:PC.scale}},[x.buffer]);
+}
+/* 음정 그래프: 회색=부른 음, 파랑=고친 음, 가로줄=음계 */
+function drawPc(){
+  const cv=$('#pcGraph');if(!cv||!take||!take.fixInfo)return;const d=take.fixInfo,c=cv.getContext('2d');
+  const W=cv.clientWidth||320,H=150,dpr=window.devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  let lo=1e9,hi=-1e9;d.curve.forEach(v=>{if(v){lo=Math.min(lo,v[0],v[1]);hi=Math.max(hi,v[0],v[1]);}});
+  if(hi<lo){c.fillStyle='#5d6879';c.font='12px sans-serif';c.fillText('노래하는 음이 없어요',10,20);return;}
+  lo=Math.floor(lo)-1;hi=Math.ceil(hi)+1;const y=m=>H-6-(m-lo)/(hi-lo)*(H-12),L=30,x=i=>L+(i/Math.max(1,d.curve.length-1))*(W-L-4);
+  const k=d.usedKey;const inSc=n=>{if(!k)return true;const iv=k.mode==='minor'?[0,2,3,5,7,8,10,11]:[0,2,4,5,7,9,11];return iv.includes(((n-k.tonic)%12+12)%12);};
+  c.font='10px sans-serif';
+  for(let n=lo;n<=hi;n++){if(!inSc(n))continue;c.strokeStyle=n%12===(k?k.tonic:0)?'#3a4a62':'#1c2430';c.lineWidth=1;c.beginPath();c.moveTo(L,y(n));c.lineTo(W-4,y(n));c.stroke();
+    if((hi-lo)<=16||n%12===(k?k.tonic:0)){c.fillStyle='#6f7c90';c.fillText(NOTE_EN[((n%12)+12)%12]+(Math.floor(n/12)-1),2,y(n)+3);}}
+  const line=(idx,col,wd)=>{c.strokeStyle=col;c.lineWidth=wd;c.beginPath();let on=false;d.curve.forEach((v,i)=>{if(!v){on=false;return;}const X=x(i),Y=y(v[idx]);if(on)c.lineTo(X,Y);else{c.moveTo(X,Y);on=true;}});c.stroke();};
+  line(0,'#7d8796',1.2);line(1,'#5aa9ff',1.6);
+  if(PV.playing||pvPos>0){const t=pvNow();const X=L+Math.min(1,t/(d.curve.length*d.curveDt))*(W-L-4);c.strokeStyle='#ff5b4f';c.lineWidth=1;c.beginPath();c.moveTo(X,0);c.lineTo(X,H);c.stroke();}
+}
+
+/* --- 목소리 톤 (Web Audio 체인: 미리듣기·저장에 똑같이 사용) --- */
+const TONECFG=[['hp','로우컷',20,500,80,1,1,v=>hz(v)+' Hz'],['lp','하이컷',3000,20000,18000,1,1,v=>hz(v)+' Hz'],
+  ['lo','저음',-12,12,0,.5,0,v=>sgn(v)+' dB'],['mud','몸통',-12,12,0,.5,0,v=>sgn(v)+' dB'],['pres','선명함',-12,12,0,.5,0,v=>sgn(v)+' dB'],['air','공기감',-12,12,0,.5,0,v=>sgn(v)+' dB'],
+  ['comp','압축',0,100,30,1,0,v=>v+'%'],['sat','거친 맛',0,100,0,1,0,v=>v+'%'],['dbl','두 겹',0,100,0,1,0,v=>v+'%'],
+  ['rev','리버브',0,100,15,1,0,v=>v+'%'],['echo','에코',0,100,0,1,0,v=>v+'%'],['etime','에코 간격',80,800,330,10,0,v=>v+'ms']];
+const MIXCFG=[['vvol','노래 크기',-12,12,0,.5,0,v=>sgn(v)+' dB'],['bvol','반주 크기',-24,6,-2,.5,0,v=>sgn(v)+' dB'],['sync','싱크',-300,300,0,5,0,v=>(v>0?'+':'')+v+'ms']];
+const TONE_DEF={hp:80,lp:18000,lo:0,mud:0,pres:0,air:0,comp:30,sat:0,dbl:0,rev:15,echo:0,etime:330};
+const TONE_PRESETS={
+  raw:{hp:40,lp:20000,lo:0,mud:0,pres:0,air:0,comp:0,sat:0,dbl:0,rev:0,echo:0,etime:330},
+  natural:{hp:80,lp:18000,lo:0,mud:-1,pres:1,air:2,comp:35,sat:0,dbl:0,rev:15,echo:0,etime:330},
+  warm:{hp:70,lp:14000,lo:3,mud:0,pres:-1,air:-2,comp:40,sat:15,dbl:0,rev:18,echo:0,etime:330},
+  bright:{hp:100,lp:20000,lo:-2,mud:-3,pres:4,air:4,comp:45,sat:0,dbl:0,rev:12,echo:0,etime:330},
+  ballad:{hp:90,lp:18000,lo:1,mud:-2,pres:2,air:3,comp:45,sat:0,dbl:0,rev:38,echo:14,etime:380},
+  rock:{hp:110,lp:16000,lo:0,mud:-2,pres:5,air:2,comp:70,sat:40,dbl:25,rev:12,echo:0,etime:330},
+  hall:{hp:90,lp:18000,lo:0,mud:-1,pres:1,air:2,comp:35,sat:0,dbl:0,rev:60,echo:0,etime:330},
+  echo:{hp:100,lp:16000,lo:0,mud:-2,pres:2,air:1,comp:45,sat:0,dbl:0,rev:20,echo:45,etime:420},
+  radio:{hp:420,lp:3800,lo:-6,mud:4,pres:6,air:-6,comp:65,sat:35,dbl:0,rev:0,echo:0,etime:330},
+  double:{hp:90,lp:18000,lo:0,mud:-1,pres:2,air:2,comp:45,sat:0,dbl:65,rev:15,echo:0,etime:330}};
+const TONE=Object.assign({},TONE_DEF,{vvol:0,bvol:-2,sync:0},LS.get('tone',{}));TONE.sync=0;
+const toneKnobs={},mixKnobs={};
+TONECFG.forEach(c=>{toneKnobs[c[0]]=makeKnob($('#knTone'),{key:c[0],label:c[1],min:c[2],max:c[3],def:TONE[c[0]],step:c[5],log:!!c[6],fmtF:c[7]},v=>{TONE[c[0]]=v;$$('#tonePresets button').forEach(b=>b.classList.remove('on'));toneChanged();});});
+MIXCFG.forEach(c=>{mixKnobs[c[0]]=makeKnob($('#knMix'),{key:c[0],label:c[1],min:c[2],max:c[3],def:TONE[c[0]],step:c[5],log:false,fmtF:c[7]},v=>{TONE[c[0]]=v;toneChanged(c[0]);});});
+$$('#tonePresets button').forEach(b=>b.onclick=()=>{Object.assign(TONE,TONE_PRESETS[b.dataset.tp]);TONECFG.forEach(c=>toneKnobs[c[0]].set(TONE[c[0]]));$$('#tonePresets button').forEach(x=>x.classList.toggle('on',x===b));toneChanged();});
+let toneSaveT=0;
+function toneChanged(key){
+  clearTimeout(toneSaveT);toneSaveT=setTimeout(()=>{const s=Object.assign({},TONE);delete s.sync;LS.set('tone',s);},400);
+  if(key==='sync'){if(PV.playing)pvStart(pvNow());return;}
+  if(PV.chain)PV.chain.set(TONE,true);if(PV.bG)PV.bG.gain.setTargetAtTime(db2lin(TONE.bvol),ctx.currentTime,.03);
+}
+const SAT_CURVE=(()=>{const n=2048,c=new Float32Array(n);for(let i=0;i<n;i++){const s=(i/(n-1)*2-1)*3;c[i]=Math.tanh(s*1.6)/Math.tanh(4.8);}return c;})();
+function buildVox(c){
+  const G=v=>{const n=c.createGain();n.gain.value=v;return n;};
+  const BQ=(t,f,q=.7071,gn=0)=>{const b=c.createBiquadFilter();b.type=t;b.frequency.value=f;b.Q.value=(t==='lowpass'||t==='highpass')?20*Math.log10(q):q;b.gain.value=gn;return b;};
+  const inp=G(1);inp.channelCount=1;inp.channelCountMode='explicit';
+  const hp=BQ('highpass',80),hp2=BQ('highpass',80),lp=BQ('lowpass',18000),lo=BQ('lowshelf',160),mud=BQ('peaking',420,1.1),pres=BQ('peaking',3200,.9),air=BQ('highshelf',10000);
+  inp.connect(hp);hp.connect(hp2);hp2.connect(lp);lp.connect(lo);lo.connect(mud);mud.connect(pres);pres.connect(air);
+  const comp=c.createDynamicsCompressor();comp.knee.value=6;comp.attack.value=.004;comp.release.value=.12;
+  const kMk=G(1),mk=G(1);air.connect(comp);comp.connect(kMk);kMk.connect(mk);
+  const core=G(1),satPre=G(1),sh=c.createWaveShaper(),satW=G(0);sh.curve=SAT_CURVE;sh.oversample='4x';
+  mk.connect(core);mk.connect(satPre);satPre.connect(sh);sh.connect(satW);satW.connect(core);
+  const out=G(1);out.channelCount=2;out.channelCountMode='explicit';out.channelInterpretation='speakers';
+  const dry=G(1);core.connect(dry);dry.connect(out);
+  /* 두 겹: 살짝 늦고 흔들리는 복사본 둘을 좌우로 */
+  const dblG=G(0),oscs=[];
+  [[.013,.31,-.85],[.021,.47,.85]].forEach(([dt,rate,pan])=>{const d=c.createDelay(.1);d.delayTime.value=dt;const o=c.createOscillator();o.frequency.value=rate;const od=G(.0018);o.connect(od);od.connect(d.delayTime);oscs.push(o);
+    const p=c.createStereoPanner?c.createStereoPanner():null;core.connect(d);if(p){p.pan.value=pan;d.connect(p);p.connect(dblG);}else d.connect(dblG);});
+  dblG.connect(out);
+  /* 에코: 되먹임 딜레이(돌 때마다 고음이 조금씩 줄어듦) */
+  const eSend=G(0),eD=c.createDelay(2),eFb=G(.38),eLp=BQ('lowpass',3800),eOut=G(1);
+  core.connect(eSend);eSend.connect(eD);eD.connect(eLp);eLp.connect(eFb);eFb.connect(eD);eLp.connect(eOut);eOut.connect(out);
+  /* 리버브 */
+  const rSend=G(0),rPre=c.createDelay(.2),conv=c.createConvolver(),rHp=BQ('highpass',220),rLp=BQ('lowpass',7500);rPre.delayTime.value=.022;conv.buffer=makeIR(c);
+  core.connect(rSend);rSend.connect(rPre);rPre.connect(conv);conv.connect(rHp);rHp.connect(rLp);rLp.connect(out);
+  const vol=G(1);out.connect(vol);
+  let mkTok=0;
+  function set(p,sm){
+    const now=c.currentTime,ap=(prm,v)=>{if(sm)prm.setTargetAtTime(v,now,.03);else prm.value=v;};
+    ap(hp.frequency,p.hp);ap(hp2.frequency,p.hp);ap(lp.frequency,p.lp);ap(lo.gain,p.lo);ap(mud.gain,p.mud);ap(pres.gain,p.pres);ap(air.gain,p.air);
+    const a=p.comp/100,thr=-30*a,ratio=1+5*a;comp.threshold.value=thr;comp.ratio.value=ratio;
+    ap(mk.gain,db2lin(-thr*(1-1/ratio)*0.45));
+    const sa=p.sat/100;ap(satPre.gain,1+sa*3);ap(satW.gain,sa*.55);ap(core.gain,1/(1+sa*.35));
+    ap(dblG.gain,p.dbl/100*.6);ap(dry.gain,1-p.dbl/100*.18);
+    ap(eSend.gain,p.echo/100*.55);ap(eD.delayTime,p.etime/1000);
+    ap(rSend.gain,p.rev/100*.9);ap(vol.gain,db2lin(p.vvol||0));
+    const tok=++mkTok;return compMakeup(c.sampleRate,thr,ratio,6).then(g=>{if(tok===mkTok)ap(kMk.gain,1/g);});
+  }
+  function start(t){oscs.forEach(o=>{try{o.start(t||0);}catch(e){}});}
+  function stop(){oscs.forEach(o=>{try{o.stop();}catch(e){}});try{vol.disconnect();}catch(e){}}
+  return {in:inp,out:vol,set,start,stop};
+}
+
+/* 톤 체인 자체의 지연(압축기 미리보기 등)을 재서 노래를 그만큼 당김 */
+const voxLatC={};
+function voxLatency(sr){
+  if(voxLatC[sr]!=null)return Promise.resolve(voxLatC[sr]);
+  return (async()=>{try{const n=Math.round(sr*.2),oc=new (OAC())(2,n,sr),ch=buildVox(oc);await ch.set(Object.assign({},TONE_PRESETS.raw,{vvol:0}),false);ch.start(0);ch.out.connect(oc.destination);
+    const b=oc.createBuffer(1,n,sr);b.getChannelData(0)[64]=.002;const s=oc.createBufferSource();s.buffer=b;s.connect(ch.in);s.start(0);
+    const r=await oc.startRendering(),d=r.getChannelData(0);let bi=64,bv=0;for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);if(a>bv){bv=a;bi=i;}}
+    voxLatC[sr]=Math.max(0,bi-64)/sr;}catch(e){voxLatC[sr]=0;}return voxLatC[sr];})();
+}
+/* --- 들어보기 --- */
+const PV={playing:false,anchor:0,start:0,srcB:null,srcV:null,chain:null,bG:null,out:null,raf:0};
+let pvPos=0;
+const vocalData=()=>take?((pcOn&&take.fixed)?take.fixed:take.mic):null;
+const offSec=()=>take?take.lat+TONE.sync/1000:0; /* 녹음 안의 목소리는 이만큼 늦게 들어와 있음 */
+const takeDur=()=>take?(take.L?take.L.length:take.mic.length)/take.sr:0;
+const pvNow=()=>PV.playing?Math.min(takeDur(),PV.start+(ctx.currentTime-PV.anchor)):pvPos;
+function bufOf(c,chs){const b=c.createBuffer(chs.length,chs[0].length,take.sr);chs.forEach((d,i)=>b.getChannelData(i).set(d));return b;}
+function pvStart(t){
+  if(!take)return;initAudio();if(P.playing)P.pause();pvHalt();
+  t=clamp(t||0,0,Math.max(0,takeDur()-.05));
+  if(!PV.chain){PV.chain=buildVox(ctx);PV.chain.start();PV.out=ctx.createGain();PV.chain.out.connect(PV.out);PV.out.connect(ctx.destination);PV.bG=ctx.createGain();PV.bG.connect(PV.out);}
+  PV.chain.set(TONE,false);PV.bG.gain.value=db2lin(TONE.bvol);
+  const now=ctx.currentTime+.05;
+  if(take.L){const s=ctx.createBufferSource();s.buffer=take.bBuf||(take.bBuf=bufOf(ctx,[take.L,take.R]));s.connect(PV.bG);s.start(now,t);PV.srcB=s;}
+  const vd=vocalData();const vb=take.vBufFor===vd?take.vBuf:(take.vBuf=bufOf(ctx,[vd]),take.vBufFor=vd,take.vBuf);
+  const vs=ctx.createBufferSource();vs.buffer=vb;vs.connect(PV.chain.in);const vo=t+offSec()+(voxLatC[take.sr]||0);
+  if(vo>=0)vs.start(now,vo);else vs.start(now-vo,0);PV.srcV=vs;
+  PV.anchor=now;PV.start=t;PV.playing=true;$('#pvPlay').classList.add('on');
+  const loop=()=>{if(!PV.playing)return;const n=pvNow();updPvTime();if(n>=takeDur()-.02){pvStop();pvPos=0;updPvTime();return;}PV.raf=requestAnimationFrame(loop);};loop();
+}
+function pvHalt(){[PV.srcB,PV.srcV].forEach(s=>{if(s){try{s.stop();}catch(e){}try{s.disconnect();}catch(e){}}});PV.srcB=PV.srcV=null;cancelAnimationFrame(PV.raf);}
+function pvStop(){if(PV.playing)pvPos=pvNow();PV.playing=false;pvHalt();$('#pvPlay')&&$('#pvPlay').classList.remove('on');}
+function pvRefresh(){if(PV.playing)pvStart(pvNow());}
+let pcDrawAt=0;
+function updPvTime(){const t=pvNow(),d=takeDur();$('#pvTime').textContent=fmt(t)+' / '+fmt(d);const s=$('#pvSeek');s.max=Math.max(.1,d);if(!pvDrag){s.value=t;paint(s);}
+  const n=performance.now();if(n-pcDrawAt>120){pcDrawAt=n;drawPc();}}
+let pvDrag=false;
+$('#pvPlay').onclick=()=>{if(PV.playing)pvStop();else pvStart(pvPos);};
+$('#pvStop').onclick=()=>{pvStop();pvPos=0;updPvTime();};
+$('#pvSeek').addEventListener('input',()=>{pvDrag=true;});
+$('#pvSeek').addEventListener('change',e=>{pvDrag=false;const t=+e.target.value;if(PV.playing)pvStart(t);else{pvPos=t;updPvTime();}});
+
+/* --- 저장 --- */
+$$('#recFmt button').forEach(b=>{b.classList.toggle('on',b.dataset.f===recFmt);b.onclick=()=>{recFmt=b.dataset.f;LS.set('recFmt',recFmt);$$('#recFmt button').forEach(x=>x.classList.toggle('on',x===b));};});
+async function renderTake(withBack,onP){
+  const sr=take.sr,n=Math.round(takeDur()*sr),tail=Math.round(sr*(withBack?0.8:1.6)),oc=new (OAC())(2,n+tail,sr);
+  const ch=buildVox(oc);await ch.set(TONE,false);ch.start(0);ch.out.connect(oc.destination);
+  const vd=vocalData();if(take.vBufFor!==vd){take.vBuf=bufOf(oc,[vd]);take.vBufFor=vd;}const vs=oc.createBufferSource();vs.buffer=take.vBuf;vs.connect(ch.in);const vo=offSec()+await voxLatency(sr);
+  if(vo>=0)vs.start(0,vo);else vs.start(-vo,0);
+  if(withBack&&take.L){const bs=oc.createBufferSource();bs.buffer=take.bBuf||(take.bBuf=bufOf(oc,[take.L,take.R]));const g=oc.createGain();g.gain.value=db2lin(TONE.bvol);bs.connect(g);g.connect(oc.destination);bs.start(0);}
+  const r=await renderWithProgress(oc,onP);
+  /* 끝부분 0.3초 서서히 줄이기 */
+  const f=Math.round(sr*.3);for(let c=0;c<2;c++){const d=r.getChannelData(c);for(let i=0;i<f;i++)d[d.length-1-i]*=i/f;}
+  return r;
+}
+function safePeak(ab,ceilDb){
+  let pk=0;for(let c=0;c<ab.numberOfChannels;c++){const d=ab.getChannelData(c);for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);if(a>pk)pk=a;}}
+  const ceil=db2lin(ceilDb);if(pk>ceil){const g=ceil/pk;for(let c=0;c<ab.numberOfChannels;c++){const d=ab.getChannelData(c);for(let i=0;i<d.length;i++)d[i]*=g;}return lin2db(g);}
+  return 0;
+}
+const baseName=()=>((take&&take.name)||'녹음').replace(/\.[^.]+$/,'');
+async function saveTake(kind){
+  if(!take)return;const msg=$('#recDlMsg'),prog=$('#recProg'),bar=$('#recProgBar');
+  const btns=['#dlMix','#dlVoc','#dlRaw'].map(s=>$(s));btns.forEach(b=>b.disabled=true);prog.style.display='block';bar.style.width='3%';
+  try{
+    let blob,name;
+    if(kind==='raw'){const b=ctx.createBuffer(1,take.mic.length,take.sr);b.getChannelData(0).set(take.mic);blob=toWav(b,24);name=baseName()+'-내노래-원본녹음.wav';}
+    else{
+      if(pcOn&&take.fixKey!==fixKeyStr()){msg.textContent='음정 보정이 끝나기를 기다리는 중…';await new Promise(res=>{const iv=setInterval(()=>{if(!take||!pcOn||take.fixKey===fixKeyStr()){clearInterval(iv);res();}},200);});}
+      msg.textContent=kind==='mix'?'반주와 노래를 섞는 중…':'노래를 만드는 중…';
+      const r=await renderTake(kind==='mix',p=>{bar.style.width=(3+p*70)+'%';});
+      const cut=safePeak(r,recFmt==='mp3'?-1:-0.3);
+      bar.style.width='76%';
+      if(recFmt==='mp3'){msg.textContent='MP3로 만드는 중…';blob=await toMp3(r,p=>{bar.style.width=(76+p*23)+'%';});}else blob=toWav(r,recFmt==='wav24'?24:16);
+      name=baseName()+'-내노래-'+(kind==='mix'&&take.L?'반주포함':'보컬만')+(pcOn?'-음정보정':'')+'.'+(recFmt==='mp3'?'mp3':'wav');
+      take.lastCut=cut;
+    }
+    bar.style.width='100%';
+    msg.textContent='완성! '+name+' · '+(blob.size/1048576).toFixed(1)+' MB'+(take.lastCut<-0.05&&kind!=='raw'?' · 소리가 찢어지지 않게 전체를 '+Math.abs(take.lastCut).toFixed(1)+'dB 줄였어요':'');
+    take.saved=true;await shareBlob(blob,name);
+  }catch(e){console.error(e);msg.textContent='만들지 못했어요: '+(e.message||e);}
+  finally{btns.forEach(b=>b.disabled=false);setTimeout(()=>{prog.style.display='none';},1500);}
+}
+$('#dlMix').onclick=()=>saveTake('mix');$('#dlVoc').onclick=()=>saveTake('vocal');$('#dlRaw').onclick=()=>saveTake('raw');
+window.__bm.rec={REC,PV,getTake:()=>take,setTake:t=>{take=t;$('#takeArea').hidden=!t;if(t)voxLatency(t.sr);},voxLatency,buildVox,renderTake,findLoopLag,runFix,TONE,PC,saveTake,pvStart,pvStop,recStart,recStop,calibrate};
+
 /* ================= 탭 / 메인 루프 ================= */
 function goTab(t){tab=t;$$('.panel').forEach(p=>p.classList.toggle('on',p.dataset.panel===t));$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));$('main').scrollTop=0;
   if(t==='sheet')scoreDirty=true;if(t==='master')eqDirty=true;if(t==='list'&&(LS.get('helperSeen',false)||/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)))checkHelper();}
@@ -2623,6 +3303,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ctx&&ctx.
 function tick(now){
   const dt=Math.min(.2,(now-lastT)/1000);lastT=now;
   const t=P.time(),th=heardTime();
+  if(PV.playing&&P.playing&&!REC.on)pvStop();
   if(lyricLines.length&&lyricLines.some(l=>l.time!=null)&&lyricSource&&lyricSource.syncedLyrics)updateLyricHighlight(th);
   if(!dragging){seek.value=t;paint(seek);}$('#tCur').textContent=fmt(t);
   if(!frozen){if(P.playing)clk=th;else if(scorePlaying)clk+=dt*speed;}
