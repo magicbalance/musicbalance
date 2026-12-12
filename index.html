@@ -1103,7 +1103,9 @@ function nameCandidates(raw,meta){
     /* 'I wanna know 장하오'처럼 영어와 한글이 띄어쓰기로만 붙어 있으면 둘로 나눠요. 낱말이 적은 쪽을 가수로 먼저 봐요 */
     else{const mx=s.match(/^([^\uAC00-\uD7A3]*[A-Za-z][^\uAC00-\uD7A3]*?)\s+([\uAC00-\uD7A3][\uAC00-\uD7A3\s]*)$/)||s.match(/^([\uAC00-\uD7A3][\uAC00-\uD7A3\s]*?)\s+([^\uAC00-\uD7A3]*[A-Za-z][^\uAC00-\uD7A3]*)$/);
       if(mx){const a=mx[1].trim(),b=mx[2].trim(),wc=x=>x.split(/\s+/).length;
-        if(wc(b)<wc(a)||(wc(b)===wc(a)&&b.length<=a.length)){add(a,b);add(b,a);}else{add(b,a);add(a,b);}}}}
+        if(wc(b)<wc(a)||(wc(b)===wc(a)&&b.length<=a.length)){add(a,b);add(b,a);}else{add(b,a);add(a,b);}}
+      /* '헤어지자말해요 박재정', '아이유 밤편지'처럼 한글만 띄어쓰기로 붙어 있으면 맨 끝·맨 앞 낱말을 가수로 봐요 */
+      else if(/^[\uAC00-\uD7A3]+(\s+[\uAC00-\uD7A3]+)+$/.test(s)){const w=s.split(/\s+/);add(w.slice(0,-1).join(' '),w[w.length-1]);add(w.slice(1).join(' '),w[0]);}}}
   add(s,'');
   /* 가수 이름의 괄호 별칭: 아이유(IU) → 아이유 / IU */
   [...out].forEach(o=>{const m=o.artist.match(/^(.*?)\s*\((.+?)\)\s*$/);if(m){add(o.title,m[1]);add(o.title,m[2]);}});
@@ -1167,6 +1169,9 @@ function scoreLyric(r,title,artist,dur,aliases=[],wantKo=false){
   if(artist){const am=artistMatch(r,artist,aliases);s+=am===2?4:am===1?2:(r.artistName?-4:0);}
   if(Number.isFinite(dur)&&Number.isFinite(r.duration)){const d=Math.abs(r.duration-dur);s+=d<=2?4:d<=5?2:d<=10?1:d>30?-3:0;}
   if(r.syncedLyrics)s+=3;else if(r.plainLyrics)s+=1;if(r.instrumental)s-=6;
+  /* 리믹스·반주(Inst/MR)·라이브 같은 다른 버전은, 찾는 제목에 그 말이 없으면 원곡보다 뒤로 보내요 */
+  const VER=/\b(remix|inst\.?|instrumental|karaoke|mr|live|acoustic|cover|sped up|slowed|remaster(ed)?)\b|반주|라이브|리믹스/i;
+  if(VER.test(r.trackName||'')&&!VER.test(title||''))s-=6;
   s+=koreanBonus(r,wantKo);
   return s;
 }
@@ -1182,15 +1187,28 @@ async function searchLyrics(automatic=false){
   const dur=P.buf?.duration;
   /* 한국 노래인지: 제목·가수·파일 이름에 한글이 있으면 한글 가사를 먼저 골라요 */
   const tk=curTrack();const wantKo=[title,artist,tk?.name,tk?.meta?.title,tk?.meta?.artist].some(hasHangul);
+  /* 파일 이름이 '가수 - 제목'인지 '제목 - 가수'인지 모르니, 찾은 곡마다 모든 읽기 방법으로 점수를 매겨 가장 잘 맞는 쪽을 써요 */
+  const pairs=cands.slice(0,4);const anyArtist=pairs.some(c=>c.artist);
+  const aliasMap=new Map();const aliasesOf=a=>aliasMap.get(a)||[];
   let aliases=[];
   const seen=new Map(),asked=new Set();let anyOk=false,lastErr=null;
   /* 영어 이름 파일(IU - Good Day)이어도, 맞는 곡들이 한글 이름을 쓰거나 대부분 한글 가사면 한국 노래로 봐요 */
   const koSong=()=>{if(wantKo)return true;
-    const m=[...seen.values()].filter(r=>nameMatch(r.trackName,title)>0&&(!artist||artistMatch(r,artist,aliases)>0));
+    const m=[...seen.values()].filter(r=>pairs.some(c=>nameMatch(r.trackName,c.title)>0&&(!c.artist||artistMatch(r,c.artist,aliasesOf(c.artist))>0)));
     if(m.some(r=>hasHangul(r.trackName)||hasHangul(r.artistName)))return true;
     const withLyr=m.filter(r=>lyricScript(r).any);return withLyr.length>0&&withLyr.filter(r=>lyricScript(r).ko>=10).length*2>=withLyr.length;};
-  const rank=()=>{const ko=koSong();return [...seen.values()].map(r=>({...r,src:r.src||'LRCLIB',_s:scoreLyric(r,title,artist,dur,aliases,ko),_am:artistMatch(r,artist,aliases),_ko:(ko&&lyricScript(r).any)?(koreanBonus(r,true)>=0&&lyricScript(r).ko>0):null})).sort((a,b)=>b._s-a._s);};
-  const good=r=>r&&r.syncedLyrics&&r._s>=12&&(!artist||r._am>0);
+  /* 한글 가사가 있는 버전이 하나라도 있을 때만 한글 가사를 앞세워요 (영어로 부른 한국 가수 노래는 그대로) */
+  const koAvail=()=>[...seen.values()].some(r=>lyricScript(r).ko>=10&&pairs.some(c=>nameMatch(r.trackName,c.title)>0));
+  const rank=()=>{const ko=koSong()&&koAvail();return [...seen.values()].map(r=>{
+      let bs=-1e9,bc=pairs[0],ba=0;
+      pairs.forEach(c=>{
+        /* 가수 없이 파일 이름 전체를 제목으로 볼 때는 제목이 통째로 같아야만 인정해요 */
+        if(!c.artist&&anyArtist&&nameMatch(r.trackName,c.title)<2)return;
+        const sc=scoreLyric(r,c.title,c.artist,dur,aliasesOf(c.artist),ko);if(sc>bs){bs=sc;bc=c;ba=c.artist?artistMatch(r,c.artist,aliasesOf(c.artist)):0;}
+      });
+      if(bs===-1e9){bc=pairs[0];bs=scoreLyric(r,bc.title,bc.artist,dur,aliasesOf(bc.artist),ko);ba=bc.artist?artistMatch(r,bc.artist,aliasesOf(bc.artist)):0;}
+      return {...r,src:r.src||'LRCLIB',_s:bs,_am:ba,_c:bc,_ko:(ko&&lyricScript(r).any)?(koreanBonus(r,true)>=0&&lyricScript(r).ko>0):null};}).sort((a,b)=>b._s-a._s);};
+  const good=r=>r&&r.syncedLyrics&&r._s>=12&&(!r._c.artist||r._am>0);
   const run=async(qs)=>{
     qs=qs.filter(q=>{const k=JSON.stringify(q);if(asked.has(k))return false;asked.add(k);return true;});
     for(let i=0;i<qs.length;i+=3){
@@ -1211,21 +1229,34 @@ async function searchLyrics(automatic=false){
   });
   qs.push({track_name:cands[0].title});
   if(!await run(qs))return;
+  /* 1-2) 붙여 쓴 한글 제목은 띄어쓰기를 바꿔서도 찾아요: '첫눈' → '첫 눈', '좋은날' → '좋은 날' (사이트는 낱말이 통째로 같아야 찾아요) */
+  if(!good(rank()[0])){
+    const qsp=[];
+    pairs.filter(c=>c.artist).slice(0,2).forEach(c=>{
+      const w=nfc(c.title).split(/\s+/).find(x=>/^[\uAC00-\uD7A3]{2,4}$/.test(x));if(!w)return;
+      for(let i=1;i<w.length;i++)qsp.push({q:nfc(c.title).replace(w,w.slice(0,i)+' '+w.slice(i))+' '+c.artist});
+    });
+    if(qsp.length&&!await run(qsp))return;
+  }
   /* 2) 못 찾으면 가수 이름으로 찾아서 다른 표기(아이유 ↔ IU)를 배운 뒤 다시 찾아요 */
-  if(artist&&!good(rank()[0])){
-    if(!await run([{q:artist}]))return;
-    aliases=harvestAliases([...seen.values()],artist);
+  const artPairs=pairs.filter(c=>c.artist).slice(0,2);
+  for(const c of artPairs){
+    if(good(rank()[0]))break;
+    if(!await run([{q:c.artist}]))return;
+    const al=harvestAliases([...seen.values()],c.artist);aliasMap.set(c.artist,al);if(c===pairs[0])aliases=al;
     const q2=[];
-    aliases.forEach(a=>{q2.push({q:title+' '+a});const pre=hangulPrefix(title);if(pre)q2.push({q:pre+' '+a});q2.push({track_name:title,artist_name:a});});
+    al.forEach(a=>{q2.push({q:c.title+' '+a});const pre=hangulPrefix(c.title);if(pre)q2.push({q:pre+' '+a});q2.push({track_name:c.title,artist_name:a});});
     if(q2.length&&!await run(q2))return;
   }
   /* 3) 그래도 없고 가수 이름이 한글이면, 영어 표기 후보로 찾아요 (장하오 → ZHANG HAO) */
-  if(artist&&!good(rank()[0])&&hasHangul(artist)){
-    const q3=[];romanArtistVariants(artist).forEach(v=>q3.push({q:title+' '+v}));
+  for(const c of artPairs){
+    if(good(rank()[0]))break;
+    if(!hasHangul(c.artist))continue;
+    const q3=[];romanArtistVariants(c.artist).forEach(v=>q3.push({q:c.title+' '+v}));
     if(q3.length&&!await run(q3))return;
   }
   let data=rank();
-  if(!data.some(r=>r._s>=8&&(!artist||r._am>0))&&artist){
+  if(!data.some(r=>r._s>=8&&(!r._c.artist||r._am>0))&&artist){
     try{const r=await fetch('https://api.lyrics.ovh/v1/'+encodeURIComponent(artist)+'/'+encodeURIComponent(title));if(req!==lyricRequest)return;
       if(r.ok){const j=await r.json();if(j&&j.lyrics){anyOk=true;seen.set('ovh',{id:'ovh',trackName:title,artistName:artist,plainLyrics:nfc(j.lyrics).trim(),src:'lyrics.ovh'});data=rank();}}}catch(e){}
   }
@@ -1235,8 +1266,8 @@ async function searchLyrics(automatic=false){
   renderLyricCandidates(data);
   const best=data[0];
   /* 가수를 알면 가수가 맞는 결과만 자동으로 골라요 (같은 제목 다른 가수 노래 방지) */
-  const artistOk=!artist||best._am>0;
-  if(artistOk&&(best._s>=10||(automatic&&best.syncedLyrics&&best._s>=9))){chooseLyrics(best);lyricStatus((best.syncedLyrics?'싱크 가사':'가사')+'를 자동으로 골랐어요 ('+(best.trackName||'')+' — '+(best.artistName||'')+'). 다른 버전은 아래 목록에서 고르세요.');}
+  const artistOk=!best._c||!best._c.artist||best._am>0;
+  if(artistOk&&(best._s>=10||(automatic&&best.syncedLyrics&&best._s>=9))){if(best._c&&best._c.title){$('#lyricTitle').value=best._c.title;$('#lyricArtist').value=best._c.artist||'';}chooseLyrics(best);lyricStatus((best.syncedLyrics?'싱크 가사':'가사')+'를 자동으로 골랐어요 ('+(best.trackName||'')+' — '+(best.artistName||'')+'). 다른 버전은 아래 목록에서 고르세요.');}
   else{lyricStatus('비슷한 결과 '+data.length+'개를 찾았어요. 제목·가수·길이를 보고 맞는 곡을 눌러주세요. 없으면 ‘구글에서 찾기’를 쓰세요.');$('#lyricSyncBadge').textContent='선택';}
 }
 function lyricQuery(){const t=$('#lyricTitle').value.trim()||guessTrackMeta().title,a=$('#lyricArtist').value.trim();return [t,a].filter(Boolean).join(' ');}
