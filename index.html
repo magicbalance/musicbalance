@@ -258,20 +258,6 @@ details.help ol{margin:4px 0 8px;padding-left:20px;font-size:13px;line-height:1.
 .pcGraph{height:150px;margin-top:10px}
 #pcBody.dim{opacity:.4;pointer-events:none}
 
-/* ---- 내리면 위쪽을 낮게 ---- */
-#app.compact .top{display:none}
-#app.compact .lcd{padding-top:calc(var(--safe-t) + 8px);display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center}
-#app.compact #trackTitle{font-size:13.5px}
-#app.compact .lcdRow{flex-wrap:nowrap}
-#app.compact .digits{font-size:15px}#app.compact .digits.dim{font-size:12.5px}
-#app.compact .badge{display:none}
-#app.compact .lcd input[type=range]{grid-column:1/-1;height:20px}
-#app.compact .lcd .meter{grid-column:1/-1}
-#app.compact .transport{padding:4px 12px 6px}
-#app.compact .skip{min-height:34px}
-#app.compact #play{height:36px;min-height:36px}
-#app.compact .loopRow{padding-bottom:6px}
-#app.compact .loopRow .btn{min-height:28px;font-size:12.5px}
 @media(max-width:350px){.card{padding:14px 11px}.btn{font-size:13.5px}.stageBar{padding-left:10px}nav.tabs button{font-size:11px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
@@ -429,24 +415,42 @@ body:has(#app.dev){background:#0c0c0d}
 .dev .key small{color:#66676d}.dev .key.det small{color:#3a0d08}
 .dev .bkey{background:linear-gradient(90deg,#050506,#333438 18%,#1b1c1e 30% 78%,#050506);box-shadow:0 4px 5px #0008,inset 0 -9px 2px #3c3d42}
 .dev .bkey.act{background:#46474d}.dev .bkey.det:not(.act){background:linear-gradient(#a92a21,#ff4a3d)}
-/* 내리면 낮아지는 위쪽 */
-.dev.compact .lcd{margin-top:calc(var(--safe-t) + 8px);padding:8px 14px 9px}
-.dev.compact .lcdRow{margin:0}.dev.compact .digits{font-size:14px}.dev.compact .digits.dim{font-size:10px}
-.dev.compact #tWave{grid-column:1/-1;height:20px;margin:4px 0 5px}
-.dev.compact .transport{padding:9px 13px 6px}.dev.compact .transport .btn,.dev.compact #play{height:36px;min-height:36px}
-.dev.compact .loopRow{padding-bottom:9px}.dev.compact .loopRow .btn{min-height:29px}
 .dev .transport #play{width:auto;min-width:0;border-radius:8px}
 .dev .btn.wide{margin-top:10px}.dev .btn.wide.mt{margin-top:14px}
+
+/* ---- 위로 밀면: 재생기가 손가락을 따라 올라가고 얇은 막대만 남음 (높이를 바꾸지 않아 끊기지 않음) ---- */
+.dev main{padding-top:0;scroll-padding-top:90px}
+.dev .panel.on{padding-top:12px;min-height:calc(100% - 78px - var(--safe-t))}
+.recm main{padding-top:0}.recm .panel.on{padding-top:0;min-height:0}
+.head{position:sticky;z-index:6;top:calc(78px + var(--safe-t) - var(--hh,310px));margin:0 -12px;background:linear-gradient(#202123,#1d1e20);box-shadow:0 1px 0 #000,0 2px 0 #ffffff12;-webkit-transform:translateZ(0);transform:translateZ(0)}
+.dev .loopRow{box-shadow:none}
+.head .transport,.head .loopRow{transition:opacity .14s linear!important}
+.min .head .transport,.min .head .loopRow{opacity:0;pointer-events:none}
+.mini{position:absolute;left:0;right:0;bottom:0;height:calc(78px + var(--safe-t));padding:calc(7px + var(--safe-t)) 10px 8px;opacity:0;visibility:hidden;transition:opacity .14s linear,visibility .14s!important;background:linear-gradient(#202123,#1d1e20)}
+.min .mini{opacity:1;visibility:visible}
+.miniIn{height:100%;display:flex;align-items:center;gap:7px}
+.miniIn .btn{flex:none;height:46px;min-height:46px;width:46px;padding:0;font-size:13.5px}.miniIn .btn svg{width:22px;height:22px;fill:currentColor}
+#mPlay .ic-pause{display:none}#mPlay.playing .ic-pause{display:block}#mPlay.playing .ic-play{display:none}
+.miniG{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:0 11px;border-radius:10px;color:#f4f4f4;background:linear-gradient(118deg,#ffffff14 0,#ffffff08 27%,#fff0 27.3%),#070708;box-shadow:0 0 0 1px #000,0 0 0 1.600px #5d5e63}
+.miniT{display:flex;align-items:center;gap:8px;font-size:13px;line-height:18px}.miniT span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.miniT b{font-family:BMSeg;font-weight:400;font-size:13px;color:#ff5a4c;text-shadow:0 0 7px #ff4a3d80}
+#mWave{display:block;width:100%;height:24px;touch-action:none;cursor:pointer}
+.recm .head{position:static;margin:0;background:none;box-shadow:none;transform:none;-webkit-transform:none}.recm .mini,.recm .top{display:none!important}
+.dev #toast,.dev:not(.recm) #toast{position:absolute;z-index:20;top:calc(var(--safe-t) + 7px);right:12px;max-width:66%;padding:7px 12px;pointer-events:none;text-align:center;box-shadow:0 4px 12px #0009}
+.dev.min #toast{top:calc(var(--safe-t) + 88px)}
+.recm #toast{top:calc(var(--safe-t) + 60px)!important;right:auto!important;left:50%;transform:translateX(-50%);width:max-content;max-width:84%!important}
 </style>
 </head>
 <body>
 <div id="app" class="dev">
+  <div id="toast" role="status"></div>
+  <main>
+  <div class="head" id="head">
   <div class="top">
     <div class="brand">
       <div class="logo"><svg viewBox="0 0 24 24"><rect x="2" y="9" width="3.5" height="8" rx="1"/><rect x="7.5" y="4" width="3.5" height="16" rx="1"/><rect x="13" y="7" width="3.5" height="12" rx="1"/><rect x="18.5" y="11" width="3.5" height="6" rx="1"/></svg></div>
       <b>밸런스뮤직</b>
     </div>
-    <div id="toast" role="status"></div>
   </div>
 
   <section class="lcd">
@@ -473,8 +477,12 @@ body:has(#app.dev){background:#0c0c0d}
   <div class="loopRow">
     <button class="btn" id="loopA" data-st>A 시작</button><button class="btn" id="loopB" data-st>B 끝</button><button class="btn dark" id="loopClr">해제</button>
   </div>
-
-  <main>
+  <div class="mini"><div class="miniIn">
+    <button class="btn" id="mPlay" aria-label="재생 / 일시정지"><svg class="ic-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><svg class="ic-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+    <div class="miniG"><div class="miniT"><span id="mTitle"></span><b id="mCur">0:00</b></div><canvas id="mWave" role="slider" tabindex="0" aria-label="재생 위치"></canvas></div>
+    <button class="btn" id="mBack" aria-label="10초 뒤로">−10</button><button class="btn" id="mFwd" aria-label="10초 앞으로">+10</button>
+  </div></div>
+  </div>
     <!-- ================= 소리 ================= -->
     <div class="panel on" data-panel="sound">
       <div class="card">
@@ -3557,8 +3565,10 @@ const DEV=(()=>{
   let wd=false;cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);wd=true;at(e);});cv.addEventListener('pointermove',e=>{if(wd)at(e);});['pointerup','pointercancel'].forEach(ev=>cv.addEventListener(ev,()=>{wd=false;}));
   cv.addEventListener('keydown',e=>{const d={ArrowRight:5,ArrowLeft:-5}[e.key];if(d&&!REC.on&&!REC.busy){e.preventDefault();P.seek(P.time()+d);}});
   return wave;};
-  const wave=mkWave($('#cWave')),topWave=mkWave($('#tWave'));
+  const wave=mkWave($('#cWave')),tWave=mkWave($('#tWave')),mWave=mkWave($('#mWave'));
+  $('#mPlay').onclick=()=>$('#play').click();$('#mBack').onclick=()=>$('#back10').click();$('#mFwd').onclick=()=>$('#fwd10').click();
   const put=(q,t)=>{const e=$(q);if(e.textContent!==t)e.textContent=t;};
+  function topWave(t){if(minOn){mWave(t);put('#mTitle',$('#trackTitle').textContent);put('#mCur',fmt(t));$('#mPlay').classList.toggle('playing',P.playing);}else tWave(t);}
   function frame(t,th){
     put('#cTitle',$('#trackTitle').textContent);put('#cCur',fmt(t));put('#cDur',$('#tDur').textContent);wave(t);$('#cPlay').classList.toggle('playing',P.playing);
     put('#cA',$('#loopA').textContent);put('#cB',$('#loopB').textContent);$('#cA').classList.toggle('on',P.loopA!=null);$('#cB').classList.toggle('on',P.loopB!=null);$('#cClr').hidden=P.loopA==null&&P.loopB==null;
@@ -3576,20 +3586,15 @@ const DEV=(()=>{
 window.__bmDev=DEV;
 
 /* ================= 탭 / 메인 루프 ================= */
-function goTab(t){tab=t;DEV.mode(t==='rec');lyricActive=-2;applyMon();$$('.panel').forEach(p=>p.classList.toggle('on',p.dataset.panel===t));$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));$('main').scrollTop=0;setCompact(false);
+function goTab(t){tab=t;DEV.mode(t==='rec');lyricActive=-2;applyMon();$$('.panel').forEach(p=>p.classList.toggle('on',p.dataset.panel===t));$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));$('main').scrollTop=0;headFit();
   if(t==='sheet')scoreDirty=true;if(t==='master')eqDirty=true;if(t==='list'&&(LS.get('helperSeen',false)||/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)))checkHelper();}
-var compactState=false;const mainScroll=$('main');let compactAt=0,scrollRaf=0;
-/* 스크롤하는 즉시 반응: 조금만 내려도 납작하게, 맨 위로 돌아오면 원래대로 */
-function setCompact(on){if(on===compactState)return;compactState=on;compactAt=performance.now();$('#app').classList.toggle('compact',on);}
-mainScroll.addEventListener('scroll',()=>{const y=mainScroll.scrollTop;
-  if(!compactState&&y>4)setCompact(true);else if(compactState&&y<=0&&performance.now()-compactAt>120)setCompact(false);},{passive:true});
-/* 손가락 움직임에 바로 반응 (스크롤 이벤트를 기다리지 않음) */
-let tY=null;
-mainScroll.addEventListener('touchstart',e=>{tY=e.touches[0].clientY;},{passive:true});
-mainScroll.addEventListener('touchmove',e=>{if(tY==null)return;const dy=e.touches[0].clientY-tY;
-  if(dy<-6&&mainScroll.scrollHeight>mainScroll.clientHeight+20)setCompact(true);
-  else if(dy>6&&mainScroll.scrollTop<=0)setCompact(false);},{passive:true});
-mainScroll.addEventListener('wheel',e=>{if(e.deltaY>0&&mainScroll.scrollHeight>mainScroll.clientHeight+20)setCompact(true);else if(e.deltaY<0&&mainScroll.scrollTop<=0)setCompact(false);},{passive:true});
+/* 위쪽 재생기: 움직임은 브라우저의 스크롤(sticky)이 맡고, 여기서는 얇은 막대로 바꿔 보여주는 순간만 정함 */
+var minOn=false,headH=0;const mainScroll=$('main'),MINI=78;
+function setMin(on){if(on===minOn)return;minOn=on;$('#app').classList.toggle('min',on);}
+function headCheck(){const y=mainScroll.scrollTop,end=headH-MINI;setMin(tab!=='rec'&&headH>0&&y>=end-(minOn?34:14));}
+function headFit(){const n=$('#head').offsetHeight;if(tab!=='rec'&&n&&n!==headH){headH=n;$('#app').style.setProperty('--hh',n+'px');}headCheck();}
+var scrollAt=-1e9;mainScroll.addEventListener('scroll',()=>{scrollAt=performance.now();headCheck();},{passive:true});
+if(window.ResizeObserver)new ResizeObserver(headFit).observe($('#head'));addEventListener('resize',headFit);
 $$('#tabs button').forEach(b=>b.onclick=()=>goTab(b.dataset.tab));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ctx&&ctx.state==='suspended')ctx.resume();});
 
@@ -3607,11 +3612,12 @@ function tick(now){
   }
   prevClk=clk;
   if(ctx&&N.an){
-    if(P.playing&&now-lastDet>35){lastDet=now;if(!frozen&&!ana&&!scoreNotes.length)feedLive(detectLive());else if(tab==='sheet'||tab==='keys'){const m=detectLive();liveMidi=m==null?null:Math.round(m);}}
+    const moving=now-scrollAt<160&&tab!=='sheet'&&tab!=='keys';
+    if(P.playing&&!moving&&now-lastDet>35){lastDet=now;if(!frozen&&!ana&&!scoreNotes.length)feedLive(detectLive());else if(tab==='sheet'||tab==='keys'){const m=detectLive();liveMidi=m==null?null:Math.round(m);}}
     else if(!P.playing&&curLive&&!frozen){curLive.live=false;curLive=null;scoreDirty=true;}
     N.meter.getFloatTimeDomainData(mbuf);let pk=0,sq=0;for(let i=0;i<mbuf.length;i++){const a=Math.abs(mbuf[i]);if(a>pk)pk=a;sq+=mbuf[i]*mbuf[i];}
     const mb=$('#meterBar');mb.style.width=Math.min(100,Math.max(0,(lin2db(pk)+48)/48*100))+'%';mb.classList.toggle('hot',pk>.89);
-    if(tab==='master'){drawVU(Math.sqrt(sq/mbuf.length),pk);drawMeters();drawEq();}
+    if(tab==='master'){drawVU(Math.sqrt(sq/mbuf.length),pk);drawMeters();if(!moving)drawEq();}
   }else if(tab==='master'){drawVU(0,0);drawEq();}
   if(tab==='sound'){if(curMode==='pan')drawHist();$('#vocMeter').textContent=(curMode==='rm'||curMode==='only')&&P.playing?'보컬 감지 '+Math.round(Math.min(100,Math.pow(10,vocLevel/10)*100))+'%':'—';}
   if(tab==='sheet'){drawSheet();const cm=curSongMidi();$('#curNote').textContent=cm!=null?noteName(cm+(transOn?semis:0)):(kbLive.size?noteName([...kbLive.values()].pop().midi):'–');}
