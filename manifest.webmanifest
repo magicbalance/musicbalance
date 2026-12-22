@@ -1,0 +1,16 @@
+{
+  "name": "밸런스뮤직",
+  "short_name": "밸런스뮤직",
+  "description": "반주 들으며 연습하고 녹음하는 음악 앱",
+  "lang": "ko",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#17181a",
+  "theme_color": "#202123",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
