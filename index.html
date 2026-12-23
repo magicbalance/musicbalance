@@ -794,7 +794,7 @@ body:has(#app.dev){background:#0c0c0d}
         <div class="tog"><span>3초 세고 시작하기</span><label class="sw"><input type="checkbox" id="recCountOn" aria-label="3초 세고 시작하기"><span></span></label></div>
         <details class="help">
           <summary>녹음한 노래가 반주와 어긋날 때</summary>
-          <p class="hint">소리가 귀에 닿고 마이크로 들어오는 데 시간이 조금 걸려서, 앱이 그만큼 노래를 앞으로 당겨 맞춰요. 지금: <b id="latNow">기기 추정값 사용 중</b></p>
+          <p class="hint">소리가 귀에 닿고 마이크로 들어오는 데 시간이 조금 걸려서, 앱이 그만큼 노래를 앞으로 당겨 맞춰요. 반주가 마이크에 조금이라도 들어가면 녹음할 때마다 저절로 재요. 지금: <b id="latNow">기기 추정값 사용 중</b></p>
           <p class="hint">더 정확하게 하려면 <b>이어폰을 빼고</b> 소리를 키운 뒤 아래 버튼을 누르세요. 스피커로 ‘딱’ 소리가 6번 나고, 마이크로 돌아오는 시간을 재요. 블루투스 이어폰은 휴대폰 마이크에 바짝 대고 누르세요.</p>
           <div class="g2 mt"><button class="btn small" id="latCal">싱크 자동 측정</button><button class="btn small dark" id="latReset">기본값으로</button></div>
           <div class="msg" id="latMsg"></div>
@@ -831,6 +831,7 @@ body:has(#app.dev){background:#0c0c0d}
           <div class="g2"><button class="btn blue" id="pvPlay">▶ 들어보기 / 일시정지</button><button class="btn dark" id="pvStop">■ 처음으로</button></div>
           <input type="range" id="pvSeek" class="mt" min="0" max="1" step="0.01" value="0" aria-label="들어보기 위치">
           <div class="knobs mt" id="knMix"></div>
+          <div class="msg" id="syncMsg"></div>
           <div class="sub"><span>파일 형식</span></div>
           <div class="g3" id="recFmt"><button class="btn" data-st data-f="mp3">MP3 320k</button><button class="btn" data-st data-f="wav16">WAV 16bit</button><button class="btn" data-st data-f="wav24">WAV 24bit</button></div>
           <button class="btn blue wide mt" id="dlMix">반주 + 내 노래 받기</button>
@@ -867,7 +868,7 @@ function paint(r){const mn=+r.min||0,mx=+r.max||100;r.style.setProperty('--p',((
 $$('input[type=range]').forEach(r=>{paint(r);r.addEventListener('input',()=>paint(r));});
 let toastT;function say(m,ms=4000){const t=$('#toast');t.textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>t.textContent='',ms);}
 /* 옵션은 저장하지 않는다: 나갔다 들어오면 모두 처음 값. 기기 정보(PC 도우미 주소, 녹음 싱크 측정값)만 기억 */
-const LS={keep:['helperUrl','helperSeen','recLatMeasured'],
+const LS={keep:['helperUrl','helperSeen','recLatMeasured','recLatOut'],
   get(k,d){if(!this.keep.includes(k))return d;try{const v=localStorage.getItem('bm.'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},
   set(k,v){if(!this.keep.includes(k))return;try{localStorage.setItem('bm.'+k,JSON.stringify(v));}catch(e){}}};
 try{Object.keys(localStorage).forEach(k=>{if(k.startsWith('bm.')&&!LS.keep.includes(k.slice(3)))localStorage.removeItem(k);});}catch(e){}
@@ -2888,15 +2889,22 @@ buildKeys();
 
 /* ================= 녹음 (반주 맞춰 부르기 · 음정 보정 · 톤 · 저장) ================= */
 const REC={stream:null,src:null,node:null,mon:null,on:false,busy:false,chunks:[],t0:0,timer:0,endRes:null,lvHold:0,mode:'take'};
-let take=null,recFmt=LS.get('recFmt','mp3'),pcOn=LS.get('pcOn',true),recLatMeasured=LS.get('recLatMeasured',null);
+let take=null,recFmt=LS.get('recFmt','mp3'),pcOn=LS.get('pcOn',true),recLatMeasured=LS.get('recLatMeasured',null),recLatOut=LS.get('recLatOut',0);
 const REC_MAX=6*60; /* 휴대폰 메모리를 생각해 한 번에 6분까지 */
 const recMsg=m=>{$('#recMsg').textContent=m;};
 /* 기기가 알려주는 지연(초): 반주가 귀에 닿는 시간 + 목소리가 녹음기에 닿는 시간 */
-function reportedLatency(){
-  let out=ctx&&ctx.outputLatency;if(!(out>0))out=(ctx&&ctx.baseLatency>0?ctx.baseLatency:0.01)+0.01;
+function reportedLatency(o){
+  let out=o||(ctx&&ctx.outputLatency);if(!(out>0))out=(ctx&&ctx.baseLatency>0?ctx.baseLatency:0.01)+0.01;
   let inp=0.01;try{const tr=REC.stream&&REC.stream.getAudioTracks()[0],s=tr&&tr.getSettings&&tr.getSettings();if(s&&s.latency>0)inp=s.latency;}catch(e){}
   return out+inp;
 }
+/* 잰 값 기억. 그때의 출력 지연도 함께 적어 두어, 이어폰을 바꿔 출력 지연이 크게 달라지면 그 차이만큼 고쳐 씀 */
+function saveLat(v,out){recLatMeasured=v;recLatOut=out||0;LS.set('recLatMeasured',v);LS.set('recLatOut',recLatOut);$('#latNow').textContent=latText();}
+function lagGuess(out){
+  if(recLatMeasured==null)return reportedLatency(out);
+  const d=out>0&&recLatOut>0?out-recLatOut:0;return Math.max(0,recLatMeasured+(Math.abs(d)>.03?d:0));
+}
+const midOf=a=>{const b=a.filter(v=>v>0).sort((x,y)=>x-y);return b.length?b[b.length>>1]:0;};
 function latText(){return recLatMeasured!=null?'측정값 '+Math.round(recLatMeasured*1000)+'ms':'기기 추정값 사용 중';}
 async function micOpen(){
   if(REC.stream)return;
@@ -2951,33 +2959,72 @@ async function recStart(){
   if(countOn&&P.buf){if(P.playing)P.pause();if(!await countIn()){REC.busy=false;micClose();recMsg('녹음을 취소했어요.');recBtnUI(false);return;}}
   if(!REC.node){REC.busy=false;recBtnUI(false);return;}
   REC.chunks=[];REC.mode='take';REC.on=true;REC.busy=false;REC.t0=performance.now();
-  REC.lat=(recLatMeasured!=null?recLatMeasured:reportedLatency())+monDelay();
+  REC.outs=[];
   REC.trackName=(curTrack()&&curTrack().name)||'';
   REC.node.port.postMessage('start');
   if(P.buf&&!P.playing)P.play();
   recBtnUI(true);
   recMsg(P.buf?'녹음 중이에요. 반주에 맞춰 부르세요.':'녹음 중이에요. (불러온 반주가 없어서 목소리만 담아요)');
-  clearInterval(REC.timer);REC.timer=setInterval(()=>{const s=(performance.now()-REC.t0)/1000;$('#recTime').textContent=fmt(s);if(s>=REC_MAX){recStop();recMsg('한 번에 6분까지 녹음돼요. 여기까지 담았어요.');}},250);
+  clearInterval(REC.timer);REC.timer=setInterval(()=>{REC.outs.push(ctx.outputLatency||0);const s=(performance.now()-REC.t0)/1000;$('#recTime').textContent=fmt(s);if(s>=REC_MAX){recStop();recMsg('한 번에 6분까지 녹음돼요. 여기까지 담았어요.');}},250);
 }
 async function recStop(){
   if(!REC.on)return;REC.on=false;clearInterval(REC.timer);
   await stopRecCapture();
   if(P.playing)P.pause();
   recBtnUI(false);
+  const outL=midOf(REC.outs||[]),monD=monDelay();REC.lat=lagGuess(outL)+monD;
   micClose();const n=chunkLen();
   if(n<ctx.sampleRate*0.5){REC.chunks=[];recMsg('녹음이 너무 짧아요. 다시 눌러 녹음해 주세요.');return;}
   const bBuf=ctx.createBuffer(2,n,ctx.sampleRate),L=joinInto('l',bBuf.getChannelData(0)),R=joinInto('r',bBuf.getChannelData(1)),mic=joinChunks('m');REC.chunks=[];
   let bpk=0;for(let i=0;i<L.length;i+=7){const a=Math.abs(L[i])+Math.abs(R[i]);if(a>bpk)bpk=a;}
   let mpk=0;for(let i=0;i<mic.length;i++){const a=Math.abs(mic[i]);if(a>mpk)mpk=a;}
-  take={sr:ctx.sampleRate,mic,L:bpk>1e-4?L:null,R:bpk>1e-4?R:null,bBuf:bpk>1e-4?bBuf:null,lat:REC.lat,name:REC.trackName,fixed:null,fixKey:'',saved:false,dur:mic.length/ctx.sampleRate,peak:mpk};
+  take={sr:ctx.sampleRate,mic,L:bpk>1e-4?L:null,R:bpk>1e-4?R:null,bBuf:bpk>1e-4?bBuf:null,lat:REC.lat,outL,monD,auto:false,name:REC.trackName,fixed:null,fixKey:'',saved:false,dur:mic.length/ctx.sampleRate,peak:mpk};
   $('#recTime').textContent=fmt(take.dur);
   let note='녹음 완료 ('+fmt(take.dur)+'). 아래에서 들어보고 받을 수 있어요.';
   if(mpk<0.02)note+=' 목소리가 아주 작게 들어왔어요. 마이크를 입 가까이 대고 다시 녹음하면 더 좋아요.';
   else if(mpk>0.99)note+=' 목소리가 너무 커서 찢어진 곳이 있을 수 있어요. 마이크를 조금 멀리 하고 다시 녹음해 보세요.';
   recMsg(note);
   $('#takeArea').hidden=false;mixKnobs.sync.set(0);TONE.sync=0;
-  pvPos=0;updPvTime();voxLatency(take.sr);runFix();
+  pvPos=0;updPvTime();voxLatency(take.sr);autoSync();runFix();
   if(tab==='rec')setTimeout(()=>$('#takeArea').scrollIntoView({behavior:'smooth',block:'start'}),200);
+}
+/* --- 녹음할 때마다 싱크 자동 맞춤: 마이크에 새어 들어온 반주를 원래 반주와 견주어 실제로 늦은 시간을 잼 --- */
+function bleedLag(M,B,S,fs,maxSec){
+  /* M,B: 길이 S짜리 조각을 이어 붙인 마이크·반주. 위상만 견주어(GCC-PHAT) 같은 소리가 늦게 들어온 시간을 찾음 */
+  const bits=Math.round(Math.log2(S)),br=new Uint32Array(S),cs=new Float64Array(S/2),sn=new Float64Array(S/2);
+  for(let i=0;i<S;i++){let r=0,x=i;for(let b=0;b<bits;b++){r=(r<<1)|(x&1);x>>=1;}br[i]=r;}
+  for(let i=0;i<S/2;i++){cs[i]=Math.cos(2*Math.PI*i/S);sn[i]=Math.sin(2*Math.PI*i/S);}
+  const fft=(re,im)=>{for(let i=0;i<S;i++){const j=br[i];if(j>i){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}
+    for(let z=2;z<=S;z<<=1){const h=z>>1,st=S/z;for(let i=0;i<S;i+=z)for(let j=0,k=0;j<h;j++,k+=st){const a=i+j,b=a+h,tr=re[b]*cs[k]+im[b]*sn[k],ti=im[b]*cs[k]-re[b]*sn[k];re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti;}}};
+  const K=Math.floor(M.length/S),lo=Math.ceil(200*S/fs),hi=Math.min(S/2-1,Math.floor(7000*S/fs)),G=[0,1].map(()=>[new Float64Array(S),new Float64Array(S)]);
+  for(let q=0;q<K;q++){
+    const re=new Float64Array(S),im=new Float64Array(S);for(let i=0;i<S;i++){const w=.5-.5*Math.cos(2*Math.PI*i/S);re[i]=M[q*S+i]*w;im[i]=B[q*S+i]*w;}
+    fft(re,im);const g=G[q&1];
+    for(let k=lo;k<=hi;k++){const n=S-k,mr=(re[k]+re[n])/2,mi=(im[k]-im[n])/2,xr=(im[k]+im[n])/2,xi=(re[n]-re[k])/2,cr=mr*xr+mi*xi,ci=mi*xr-mr*xi,a=Math.hypot(cr,ci)+1e-12;g[0][k]+=cr/a;g[1][k]+=ci/a;}
+  }
+  const L=Math.round(maxSec*fs),peak=(gr,gi)=>{const re=new Float64Array(S),im=new Float64Array(S);for(let k=lo;k<=hi;k++){re[k]=gr[k];im[k]=-gi[k];}fft(re,im);
+    let b=0,s=0;for(let i=0;i<L;i++){s+=re[i]*re[i];if(re[i]>re[b])b=i;}return {lag:b/fs,z:re[b]/(Math.sqrt(s/L)+1e-12)};};
+  const all=peak(G[0][0].map((v,i)=>v+G[1][0][i]),G[0][1].map((v,i)=>v+G[1][1][i])),a=peak(G[0][0],G[0][1]),b=peak(G[1][0],G[1][1]);
+  return {lag:all.lag,z:all.z,ok:K>=2&&all.lag>.001&&all.z>=14&&Math.abs(a.lag-all.lag)<=.0015&&Math.abs(b.lag-all.lag)<=.0015};
+}
+function measureBleed(t){
+  if(!t.L)return Promise.resolve(null);
+  const S=32768,D=Math.max(1,Math.round(t.sr/16000)),fs=t.sr/D,W=S*D,all=Math.floor(t.mic.length/W),K=Math.min(40,all);if(K<2)return Promise.resolve(null);
+  const M=new Float32Array(K*S),B=new Float32Array(K*S);
+  for(let q=0;q<K;q++){const o=Math.floor(q*all/K)*W;for(let i=0;i<S;i++){let m=0,b=0;for(let j=0;j<D;j++){const p=o+i*D+j;m+=t.mic[p];b+=t.L[p]+t.R[p];}M[q*S+i]=m/D;B[q*S+i]=b/D;}}
+  return new Promise(res=>{let u='',w=null;const end=r=>{clearTimeout(tm);if(w)w.terminate();if(u)URL.revokeObjectURL(u);res(r);},tm=setTimeout(()=>end(null),20000);
+    try{u=URL.createObjectURL(new Blob([bleedLag.toString()+';onmessage=e=>{const d=e.data;postMessage(bleedLag(d.M,d.B,d.S,d.fs,.8));};'],{type:'text/javascript'}));w=new Worker(u);
+      w.onmessage=e=>end(e.data);w.onerror=()=>end(null);w.postMessage({M,B,S,fs},[M.buffer,B.buffer]);}catch(e){end(null);}});
+}
+function autoSync(){
+  const t=take,m=$('#syncMsg');if(!t)return;if(!t.L){m.textContent='';return;}
+  m.textContent='싱크 맞추는 중…';
+  t.syncJob=measureBleed(t).then(r=>{
+    if(take!==t)return;t.bleed=r;
+    if(r&&r.ok){t.auto=true;t.lat=r.lag;saveLat(Math.max(0,r.lag-t.monD),t.outL);m.textContent='싱크를 자동으로 맞췄어요 ('+Math.round(r.lag*1000)+'ms 당김).';if(PV.playing)pvStart(pvNow());return;}
+    m.textContent=recLatMeasured!=null?'전에 맞춘 싱크를 썼어요 ('+Math.round(t.lat*1000)+'ms 당김). 어긋나면 싱크 노브로 맞추세요. 다음 녹음에도 기억해요.'
+      :'이어폰을 쓰면 싱크를 저절로 잴 수 없어요. 노래가 늦게 들리면 싱크 노브를 −쪽으로 돌리세요. 다음 녹음에도 기억해요.';
+  });
 }
 $('#recBtn').onclick=()=>{if(REC.counting){REC.counting=false;return;}REC.on?recStop():recStart();};
 function recBtnUI(on,txt){if(window.__bmBG)window.__bmBG.awake(!!on);const b=$('#recBtn');b.classList.toggle('recOn',!!on);b.querySelector('b').textContent=on?'STOP':'REC';b.querySelector('small').textContent=txt||(on?'멈추기':'녹음');b.setAttribute('aria-label',txt||(on?'녹음 멈추기':'녹음 시작'));}
@@ -3055,11 +3102,11 @@ async function calibrate(){
   const clicks=times.map(t=>Math.round(t*sr)-startFrame).filter(c=>c>=0);
   const r=findLoopLag(mic,sr,clicks,Math.round(sr*0.6));
   if(r.ratio<8||r.agree<4){m.textContent='딱 소리가 마이크에 잘 안 들어왔어요. 소리를 키우고, 이어폰을 빼서 스피커로 들리게 한 뒤 다시 눌러 주세요. (블루투스 이어폰이면 이어폰을 휴대폰 마이크에 바짝 대고 눌러 주세요)';return;}
-  recLatMeasured=r.lag/sr;LS.set('recLatMeasured',recLatMeasured);
-  m.textContent='측정 완료: '+Math.round(recLatMeasured*1000)+'ms. 다음 녹음부터 이만큼 당겨서 맞춰요.';$('#latNow').textContent=latText();
+  saveLat(r.lag/sr,ctx.outputLatency||0);
+  m.textContent='측정 완료: '+Math.round(recLatMeasured*1000)+'ms. 다음 녹음부터 이만큼 당겨서 맞춰요.';
 }
 $('#latCal').onclick=calibrate;
-$('#latReset').onclick=()=>{recLatMeasured=null;LS.set('recLatMeasured',null);$('#latNow').textContent=latText();$('#latMsg').textContent='기기가 알려주는 값으로 되돌렸어요.';};
+$('#latReset').onclick=()=>{recLatMeasured=null;recLatOut=0;LS.set('recLatMeasured',null);LS.set('recLatOut',0);$('#latNow').textContent=latText();$('#latMsg').textContent='기기가 알려주는 값으로 되돌렸어요.';};
 $('#latNow').textContent=latText();
 
 /* --- 음정 보정 (워커) --- */
@@ -3405,7 +3452,7 @@ $$('#tonePresets button').forEach(b=>b.onclick=()=>{Object.assign(TONE,TONE_PRES
 let toneSaveT=0;
 function toneChanged(key){
   clearTimeout(toneSaveT);toneSaveT=setTimeout(()=>{const s=Object.assign({},TONE);delete s.sync;LS.set('tone',s);},400);
-  if(key==='sync'){if(PV.playing)pvStart(pvNow());return;}
+  if(key==='sync'){if(take&&take.L&&!take.auto)saveLat(Math.max(0,offSec()-take.monD),take.outL);if(PV.playing)pvStart(pvNow());return;}
   if(PV.chain)PV.chain.set(TONE,true);if(PV.bG)PV.bG.gain.setTargetAtTime(db2lin(TONE.bvol),ctx.currentTime,.03);
 }
 const SAT_CURVE=(()=>{const n=2048,c=new Float32Array(n);for(let i=0;i<n;i++){const s=(i/(n-1)*2-1)*3;c[i]=Math.tanh(s*1.6)/Math.tanh(4.8);}return c;})();
@@ -3463,7 +3510,7 @@ function voxLatency(sr){
 const PV={playing:false,anchor:0,start:0,srcB:null,srcV:null,chain:null,bG:null,out:null,raf:0};
 let pvPos=0;
 const vocalData=()=>take?((pcOn&&take.fixed)?take.fixed:take.mic):null;
-const offSec=()=>take?take.lat+TONE.sync/1000:0; /* 녹음 안의 목소리는 이만큼 늦게 들어와 있음 */
+const offSec=()=>take?take.lat-TONE.sync/1000:0; /* 녹음 안의 목소리는 이만큼 늦게 들어와 있음. 싱크 −: 노래를 앞으로, +: 뒤로 */
 const takeDur=()=>take?(take.L?take.L.length:take.mic.length)/take.sr:0;
 const pvNow=()=>PV.playing?Math.min(takeDur(),PV.start+(ctx.currentTime-PV.anchor)):pvPos;
 function bufOf(c,chs){const b=c.createBuffer(chs.length,chs[0].length,take.sr);chs.forEach((d,i)=>b.getChannelData(i).set(d));return b;}
@@ -3515,6 +3562,7 @@ async function saveTake(kind){
   if(!take)return;const msg=$('#recDlMsg'),prog=$('#recProg'),bar=$('#recProgBar');
   const btns=['#dlMix','#dlVoc','#dlRaw'].map(s=>$(s));btns.forEach(b=>b.disabled=true);prog.style.display='block';bar.style.width='3%';
   try{
+    if(kind!=='raw'&&take.syncJob)await take.syncJob;
     let blob,name;
     if(kind==='raw'){const b=ctx.createBuffer(1,take.mic.length,take.sr);b.getChannelData(0).set(take.mic);blob=toWav(b,24);name=baseName()+'-내노래-원본녹음.wav';}
     else{
@@ -3534,7 +3582,7 @@ async function saveTake(kind){
   finally{btns.forEach(b=>b.disabled=false);setTimeout(()=>{prog.style.display='none';},1500);}
 }
 $('#dlMix').onclick=()=>saveTake('mix');$('#dlVoc').onclick=()=>saveTake('vocal');$('#dlRaw').onclick=()=>saveTake('raw');
-window.__bm.rec={MON,setMonBk,applyMon,backMono,REC,PV,getTake:()=>take,setTake:t=>{take=t;$('#takeArea').hidden=!t;if(t)voxLatency(t.sr);},voxLatency,buildVox,renderTake,findLoopLag,runFix,TONE,PC,saveTake,pvStart,pvStop,recStart,recStop,calibrate};
+window.__bm.rec={MON,setMonBk,applyMon,backMono,REC,PV,getTake:()=>take,setTake:t=>{take=t;$('#takeArea').hidden=!t;if(t)voxLatency(t.sr);},voxLatency,buildVox,renderTake,findLoopLag,runFix,TONE,PC,measureBleed,autoSync,saveTake,pvStart,pvStop,recStart,recStop,calibrate};
 
 /* ================= 녹음 화면 장비 (노브 · 표시창 · 파형) ================= */
 const DEV=(()=>{
