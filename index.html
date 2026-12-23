@@ -1270,27 +1270,38 @@ document.addEventListener('keyup',e=>{if(e.key==='Enter'||e.key===' ')releaseAll
 /* ================= 재생 엔진 ================= */
 const loopOn=()=>P.loopA!=null&&P.loopB!=null&&P.loopB>P.loopA+.05;
 const P={
-  buf:null,pos:0,playing:false,src:null,anchorT:0,loopA:null,loopB:null,
+  buf:null,pos:0,playing:false,src:null,anchorT:0,loopA:null,loopB:null,partial:false, /* partial: 곡 앞부분만 먼저 풀어 틀고 있는 중 */
   time(sp=speed){
     if(!this.buf)return 0;if(!this.playing)return this.pos;
-    let t=this.pos+(ctx.currentTime-this.anchorT)*sp;
+    let t=this.pos+Math.max(0,ctx.currentTime-this.anchorT)*sp;
     if(loopOn()&&t>=this.loopB){const L=this.loopB-this.loopA;t=this.loopA+((t-this.loopA)%L);}
     return Math.min(t,this.buf.duration);
   },
   play(){if(!this.buf||this.playing)return;initAudio();
     let t=this.pos;if(t>=this.buf.duration-.05)t=0;if(loopOn()&&(t<this.loopA||t>=this.loopB))t=this.loopA;this._start(t);},
   _start(t){
-    this._stop();const s=ctx.createBufferSource();s.buffer=this.buf;s.playbackRate.value=speed;
+    this._stop();const at=this._at(.03);t=Math.round(t*ctx.sampleRate)/ctx.sampleRate;this._wire(at,t);this.pos=t;this.anchorT=at;this.playing=true;playUI();
+  },
+  _at(d){return Math.ceil((ctx.currentTime+d)*ctx.sampleRate)/ctx.sampleRate;},
+  _wire(when,t){
+    const s=ctx.createBufferSource();s.buffer=this.buf;s.playbackRate.value=speed;
     if(loopOn()){s.loop=true;s.loopStart=this.loopA;s.loopEnd=this.loopB;}
     s.connect(N.inG);
-    s.onended=()=>{if(this.src===s){this.src=null;this.playing=false;this.pos=this.buf.duration;if(window.__bmBG&&!REC.on&&(repeat==='one'||nextIdx(true)>=0))window.__bmBG.hold();playUI();onTrackEnd();}};
-    s.start(0,t);this.src=s;this.pos=t;this.anchorT=ctx.currentTime;this.playing=true;playUI();
+    s.onended=()=>{if(this.src===s){this.src=null;if(this.partial)return;this.playing=false;this.pos=this.buf.duration;if(window.__bmBG&&!REC.on&&(repeat==='one'||nextIdx(true)>=0))window.__bmBG.hold();playUI();onTrackEnd();}};
+    s.start(when,t);this.src=s;
+  },
+  /* 앞부분으로 틀던 곡을 전체 곡으로 바꿔 끼움: 같은 자리에서 끊김 없이 이어짐 */
+  swap(full){
+    const t=this.time(),left=this.buf.duration-t,old=this.src;this.buf=full;this.partial=false;if(!this.playing)return;
+    if(!old||loopOn()||left<.3*speed){this._start(t);return;}
+    const T=this._at(.15),to=this.pos+(T-this.anchorT)*speed;old.onended=null;this._wire(T,to);this.pos=to-(T-ctx.currentTime)*speed;this.anchorT=ctx.currentTime;
+    try{old.stop(T);}catch(e){}
   },
   _stop(){const s=this.src;this.src=null;if(s){s.onended=null;try{s.stop();}catch(e){}try{s.disconnect();}catch(e){}}},
   pause(){if(!this.playing)return;this.pos=this.time();this._stop();this.playing=false;playUI();},
   toggle(){this.playing?this.pause():this.play();},
   seek(t){if(!this.buf)return;t=Math.max(0,Math.min(this.buf.duration,t));if(this.playing)this._start(t);else this.pos=t;clk=t;},
-  rate(old){if(this.playing&&this.src){this.pos=this.time(old);this.anchorT=ctx.currentTime;this.src.playbackRate.value=speed;}},
+  rate(old){if(this.playing&&this.src){this.pos=this.time(old);this.anchorT=Math.max(this.anchorT,ctx.currentTime);this.src.playbackRate.value=speed;}},
   refreshLoop(){if(!this.buf||!this.playing)return;let t=this.time();if(loopOn()&&(t<this.loopA||t>=this.loopB))t=this.loopA;this._start(t);}
 };
 /* 들리는 시각(처리 지연 보정) */
@@ -1737,7 +1748,7 @@ function autoSearchLyrics(){lyricRecords=[];const m=guessTrackMeta();$('#lyricTi
 
 /* ================= 전송 ================= */
 const seek=$('#seek');let dragging=false;
-$('#play').onclick=()=>{initAudio();if(!P.buf){if(list.length){loadIndex(idx<0?0:idx,true);}else{goTab('list');say('먼저 곡을 추가하세요');}return;}P.toggle();};
+$('#play').onclick=()=>{initAudio();if(loading){loading.play=true;return;}if(!P.buf){if(list.length){loadIndex(idx<0?0:idx,true);}else{goTab('list');say('먼저 곡을 추가하세요');}return;}P.toggle();};
 $('#back10').onclick=()=>P.seek(P.time()-10);
 $('#fwd10').onclick=()=>P.seek(P.time()+10);
 ['pointerdown','touchstart'].forEach(e=>seek.addEventListener(e,()=>dragging=true,{passive:true}));
@@ -1751,63 +1762,84 @@ $('#loopClr').onclick=()=>{const was=loopOn();P.loopA=P.loopB=null;if(was)P.refr
 
 /* ================= 재생 목록 ================= */
 const curTrack=()=>list[idx]||null;
+let loading=null,rowsOf=[]; /* loading: 곡을 푸는 중 {t,play}. play=준비되면 바로 틀지 */
+const wantPlay=()=>loading?loading.play:P.playing;
+const recBusy=()=>{if(REC.on||REC.busy){say('녹음 중에는 곡을 바꿀 수 없어요.');return true;}return false;};
 function renderList(){
-  const box=$('#plist');box.innerHTML='';$('#listCnt').textContent=list.length+'곡';
+  const box=$('#plist');
+  /* 곡이 그대로면 줄을 새로 만들지 않고 표시만 바꿈 (누르는 중에 줄이 사라져 눌림이 무시되던 문제) */
+  if(list.length&&rowsOf.length===list.length&&rowsOf.every((t,i)=>t===list[i])){[...box.children].forEach((row,i)=>{row.firstChild.classList.toggle('on',i===idx);row.querySelector('.pd').textContent=list[i].dur?fmt(list[i].dur):'';});return;}
+  rowsOf=[...list];box.innerHTML='';$('#listCnt').textContent=list.length+'곡';
   if(!list.length){box.innerHTML='<p class="hint">아직 곡이 없어요. 위 버튼으로 곡을 추가하세요.</p>';return;}
   list.forEach((t,i)=>{
     const row=document.createElement('div');row.className='prow';
     const main=document.createElement('button');main.className='btn rowMain'+(i===idx?' on':'');
     main.innerHTML='<span class="pn"></span><span class="pt"></span><span class="pd"></span>';
     main.querySelector('.pn').textContent=i+1;main.querySelector('.pt').textContent=t.name.replace(/\.[^.]+$/,'');main.querySelector('.pd').textContent=t.dur?fmt(t.dur):'';
-    main.onclick=()=>loadIndex(i,true);
-    const del=document.createElement('button');del.className='btn sq dark';del.textContent='×';del.setAttribute('aria-label','삭제');del.onclick=()=>removeAt(i);
+    main.onclick=()=>{if(!recBusy())loadIndex(list.indexOf(t),true);};
+    const del=document.createElement('button');del.className='btn sq dark';del.textContent='×';del.setAttribute('aria-label','삭제');del.onclick=()=>{if(!recBusy())removeAt(list.indexOf(t));};
     row.append(main,del);box.appendChild(row);
   });
 }
 function addTracks(files,autoplay){
   const arr=[...files];if(!arr.length)return;
   const first=list.length;arr.forEach(f=>list.push({name:(f.name||'').normalize('NFC'),blob:f,dur:0}));renderList();
-  if(idx<0||!P.buf)loadIndex(idx<0?0:idx,false);else if(autoplay)loadIndex(first,true);else say(arr.length+'곡을 추가했어요');
+  if(idx<0||(!P.buf&&!loading))loadIndex(idx<0?0:idx,false);else if(autoplay)loadIndex(first,true);else say(arr.length+'곡을 추가했어요');
 }
 /* 다음 곡 미리 준비: 끝나기 25초 전에 풀어 두어 화면이 꺼져 있어도 바로 이어짐 */
 let ready=null;
 async function prepNext(){
-  if(!P.playing||!P.buf||REC.on||REC.busy||REC.stream||loopOn()||repeat==='one')return;
+  if(!P.playing||!P.buf||P.partial||REC.on||REC.busy||REC.stream||loopOn()||repeat==='one')return;
   const left=(P.buf.duration-P.time())/speed;if(left>60)ready=null;if(left>25||ready)return;
   const n=nextIdx(true);if(n<0||n===idx)return;const t=list[n],r=ready={t,sh:shuffle,buf:null};
   r.job=(async()=>{if(!t.meta)t.meta=await readTags(t.blob);r.buf=await decode(await t.blob.arrayBuffer());return r.buf;})();r.job.catch(()=>{if(ready===r)ready=null;});
 }
 setInterval(prepNext,2000);
 const readyIdx=()=>{if(!ready||ready.sh!==shuffle)return -1;const n=list.indexOf(ready.t);return n>=0&&n!==idx&&(shuffle||n===nextIdx(true))?n:-1;};
-async function loadIndex(i,auto){
-  if(i<0||i>=list.length)return;initAudio();
-  const tok=++loadTok,t=list[i];idx=i;if(auto&&window.__bmBG)window.__bmBG.hold();P.pause();renderList();
-  const title=$('#trackTitle');title.textContent='불러오는 중…';title.classList.add('empty');
+/* 큰 MP3·WAV는 앞부분만 먼저 풀어 곧바로 소리를 냄. 안 되는 파일이면 null (전체를 풀어서 틂) */
+async function decodeHead(blob){
   try{
-    if(!t.meta)t.meta=await readTags(t.blob);
-    const pre=ready&&ready.t===t?ready.job:null;ready=null;const buf=pre?await pre:await decode(await t.blob.arrayBuffer());
+    const b=new Uint8Array(await blob.slice(0,12).arrayBuffer()),id3=b[0]===73&&b[1]===68&&b[2]===51,wav=b[0]===82&&b[1]===73&&b[2]===70&&b[3]===70;
+    if(!id3&&!wav&&!(b[0]===255&&(b[1]&224)===224&&(b[1]&6)===2))return null;
+    const n=(id3?10+((b[6]&127)<<21|(b[7]&127)<<14|(b[8]&127)<<7|(b[9]&127)):0)+(wav?2.5e6:7e5);if(blob.size<n*1.6)return null;
+    const r=await decode(await blob.slice(0,n).arrayBuffer());return r&&r.duration>=4?r:null;
+  }catch(e){return null;}
+}
+const trackTitle=t=>(t.meta&&t.meta.title)?(t.meta.artist?t.meta.artist+' - ':'')+t.meta.title:t.name.replace(/\.[^.]+$/,'');
+async function loadIndex(i,auto){
+  if(i<0||i>=list.length)return;initAudio();const t=list[i];
+  /* 같은 곡을 또 누름: 다시 풀지 않고 준비되면 틀거나, 처음부터 바로 틂 */
+  if(i===idx&&auto){if(loading&&loading.t===t){loading.play=true;return;}if(P.buf&&!loading){P.loopA=P.loopB=null;loopUI();P.seek(0);P.play();return;}}
+  const tok=++loadTok,me={t,play:!!auto},title=$('#trackTitle');idx=i;if(auto&&window.__bmBG)window.__bmBG.hold();
+  /* 이전 곡은 여기서 완전히 내려놓음: 준비하는 동안 재생을 눌러도 이전 곡이 나오지 않게 */
+  P.pause();P.buf=null;P.pos=0;P.partial=false;P.loopA=P.loopB=null;loopUI();loading=me;renderList();lyricRequest++;lyricSource=null;lyricLines=[];lyricActive=-1;renderLyricLines();
+  title.textContent=trackTitle(t);title.classList.add('empty');$('#tDur').textContent=t.dur?fmt(t.dur):'…';['#convert','#saveOrig','#saveConv','#analyzeBtn'].forEach(s=>$(s).disabled=true);converted=null;
+  const begin=(buf,part)=>{P.buf=buf;P.partial=part;loading=null;title.classList.remove('empty');onNewTrack();if(me.play)P.play();if(window.__bmBG)window.__bmBG.drop();};
+  const tags=t.meta?null:readTags(t.blob).then(m=>{t.meta=m;if(tok===loadTok)title.textContent=trackTitle(t);});
+  try{
+    const pre=ready&&ready.t===t?ready.job:null;ready=null;
+    if(!pre&&auto){const hd=await decodeHead(t.blob);if(tok!==loadTok)return;if(hd)begin(hd,true);}
+    const buf=pre?await pre:await decode(await t.blob.arrayBuffer());
     if(tok!==loadTok)return;
-    P.buf=buf;P.pos=0;P.loopA=P.loopB=null;loopUI();t.dur=buf.duration;
-    title.textContent=(t.meta&&t.meta.title)?(t.meta.artist?t.meta.artist+' - ':'')+t.meta.title:t.name.replace(/\.[^.]+$/,'');title.classList.remove('empty');
-    $('#tDur').textContent=fmt(buf.duration);seek.max=buf.duration;
-    ['#convert','#saveOrig','#analyzeBtn'].forEach(s=>$(s).disabled=false);$('#saveConv').disabled=true;converted=null;
-    onNewTrack();renderList();
+    t.dur=buf.duration;$('#tDur').textContent=fmt(buf.duration);seek.max=buf.duration;
+    if(P.partial)P.swap(buf);else begin(buf,false);
+    ['#convert','#saveOrig','#analyzeBtn'].forEach(s=>$(s).disabled=false);renderList();
+    if(tags)await tags;if(tok!==loadTok)return;
     autoSearchLyrics();
-    if(auto)P.play();if(window.__bmBG)window.__bmBG.drop();
   }catch(e){
-    if(tok!==loadTok)return;console.warn(e);if(window.__bmBG)window.__bmBG.drop();
-    title.textContent='읽을 수 없는 파일이에요';say('이 파일은 읽을 수 없어요. 형식을 확인하거나 더 짧은 파일로 시도해 주세요.',6000);
+    if(tok!==loadTok)return;console.warn(e);loading=null;P.pause();P.buf=null;P.partial=false;if(window.__bmBG)window.__bmBG.drop();
+    title.textContent='읽을 수 없는 파일이에요';title.classList.add('empty');say('이 파일은 읽을 수 없어요. 형식을 확인하거나 더 짧은 파일로 시도해 주세요.',6000);
   }
 }
 function resetPlayer(){
-  P.pause();P.buf=null;P.pos=0;idx=-1;lyricRequest++;lyricSource=null;lyricLines=[];lyricActive=-1;$('#lyricSyncBadge').textContent='대기 중';$('#lyricMeta').textContent='곡을 불러온 뒤 가사를 검색하세요.';lyricStatus('음원을 불러오면 제목·가수를 읽어서 자동으로 찾아요.');renderLyricLines();
+  loadTok++;loading=null;ready=null;P.pause();P.buf=null;P.partial=false;P.pos=0;idx=-1;lyricRequest++;lyricSource=null;lyricLines=[];lyricActive=-1;$('#lyricSyncBadge').textContent='대기 중';$('#lyricMeta').textContent='곡을 불러온 뒤 가사를 검색하세요.';lyricStatus('음원을 불러오면 제목·가수를 읽어서 자동으로 찾아요.');renderLyricLines();
   $('#trackTitle').textContent='곡을 추가하세요';$('#trackTitle').classList.add('empty');
   $('#tDur').textContent='0:00';$('#tCur').textContent='0:00';seek.value=0;paint(seek);['#convert','#saveOrig','#saveConv','#analyzeBtn'].forEach(s=>$(s).disabled=true);onNewTrack();
 }
 function removeAt(i){
-  const wasCur=i===idx;list.splice(i,1);
+  if(i<0)return;const wasCur=i===idx,was=wantPlay();list.splice(i,1);
   if(!list.length){resetPlayer();renderList();return;}
-  if(wasCur){const was=P.playing;idx=Math.min(i,list.length-1);loadIndex(idx,was);}
+  if(wasCur){idx=-1;loadIndex(Math.min(i,list.length-1),was);}
   else{if(i<idx)idx--;renderList();}
 }
 function nextIdx(auto){
@@ -1816,12 +1848,12 @@ function nextIdx(auto){
   let n=idx+1;if(n>=list.length){if(auto&&repeat!=='all')return -1;n=0;}return n;
 }
 function onTrackEnd(){if(REC.on){setTimeout(()=>{if(REC.on)recStop();},700);return;}if(repeat==='one'){P.seek(0);P.play();return;}const r=readyIdx(),n=r>=0?r:nextIdx(true);if(n>=0)loadIndex(n,true);}
-const goNext=()=>{const n=nextIdx(false);if(n>=0)loadIndex(n,P.playing);};
-const goPrev=()=>{if(!list.length)return;if(P.buf&&P.time()>3){P.seek(0);return;}loadIndex(idx<=0?list.length-1:idx-1,P.playing);};
+const goNext=()=>{if(recBusy())return;const n=nextIdx(false);if(n>=0)loadIndex(n,wantPlay());};
+const goPrev=()=>{if(!list.length||recBusy())return;if(P.buf&&P.time()>3){P.seek(0);return;}loadIndex(idx<=0?list.length-1:idx-1,wantPlay());};
 $('#nextBtn').onclick=goNext;$('#next2').onclick=goNext;$('#prevBtn').onclick=goPrev;$('#prev2').onclick=goPrev;
 $('#repBtn').onclick=e=>{repeat=repeat==='off'?'all':repeat==='all'?'one':'off';e.currentTarget.textContent=repeat==='off'?'반복 끔':repeat==='all'?'전체 반복':'한 곡 반복';e.currentTarget.classList.toggle('on',repeat!=='off');};
 $('#shufBtn').onclick=e=>{shuffle=!shuffle;e.currentTarget.classList.toggle('on',shuffle);};
-$('#clearList').onclick=()=>{list=[];resetPlayer();renderList();say('목록을 비웠어요');};
+$('#clearList').onclick=()=>{if(recBusy())return;list=[];resetPlayer();renderList();say('목록을 비웠어요');};
 $('#pickFile').onclick=()=>{initAudio();$('#file').click();};
 $('#file').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.length){addTracks(fs);say(fs.length+'곡을 추가했어요');}};
 
@@ -2670,7 +2702,7 @@ function runScoreWorker(x,sr,opt,onP,xb){
   });
 }
 async function analyzeSong(tempoOnly){
-  if(!P.buf){say('먼저 곡을 불러오세요');return;}
+  if(!P.buf||P.partial){say(P.partial||loading?'곡을 불러오는 중이에요. 잠시 뒤에 눌러 주세요.':'먼저 곡을 불러오세요');return;}
   initAudio();const btn=$('#analyzeBtn'),bar=$('#anaBar'),prog=$('#anaProg'),msg=$('#anaMsg');
   btn.disabled=true;$('#autoBeat').disabled=true;prog.style.display='block';bar.style.width='2%';
   const t0=performance.now();
@@ -2952,7 +2984,7 @@ async function recStart(){
   if(REC.busy||REC.on)return;
   if(REC.test)REC.test=false;
   if(take&&!take.saved&&!confirm('지금 녹음을 아직 받지 않았어요. 새로 녹음하면 지워져요. 새로 녹음할까요?'))return;
-  REC.busy=true;recMsg('마이크 켜는 중…');
+  REC.busy=true;if(loading||P.partial){recMsg('곡을 불러오는 중…');while(loading||P.partial)await new Promise(r=>setTimeout(r,60));}recMsg('마이크 켜는 중…');
   try{await micOpen();}catch(e){REC.busy=false;recMsg(micErr(e));return;}
   pvStop();
   $('#recTime').textContent='0:00';
@@ -3629,11 +3661,11 @@ const DEV=(()=>{
   $('#cA').onclick=()=>$('#loopA').click();$('#cB').onclick=()=>$('#loopB').click();$('#cClr').onclick=()=>$('#loopClr').click();
   /* 파형: 곡이 바뀔 때 한 번만 계산 */
   const mkWave=cv=>{const cx=cv.getContext('2d');let pk=null,pkBuf=null,last='';
-  function peaks(n){const b=P.buf;pkBuf=b;pk=new Float32Array(n);if(!b)return;const d=b.getChannelData(0),s=d.length/n,h=Math.max(1,Math.floor(s/200));let m=1e-6;
+  function peaks(n){const b=P.buf;pkBuf=b;pk=new Float32Array(n);if(!b||P.partial)return;const d=b.getChannelData(0),s=d.length/n,h=Math.max(1,Math.floor(s/200));let m=1e-6;
     for(let i=0;i<n;i++){let q=0,c=0;for(let j=Math.floor(i*s);j<(i+1)*s&&j<d.length;j+=h){q+=d[j]*d[j];c++;}pk[i]=Math.sqrt(q/Math.max(1,c));if(pk[i]>m)m=pk[i];}
     for(let i=0;i<n;i++)pk[i]=Math.pow(pk[i]/m,1.3);}
   function wave(t){
-    const W=cv.clientWidth,H=cv.clientHeight;if(!W)return;const n=Math.floor(W/3),dpr=window.devicePixelRatio||1,D=P.buf?P.buf.duration:0,x=D?t/D*W:0;
+    const W=cv.clientWidth,H=cv.clientHeight;if(!W)return;const n=Math.floor(W/3),dpr=window.devicePixelRatio||1,D=P.buf&&!P.partial?P.buf.duration:0,x=D?t/D*W:0;
     const key=[W,H,n,D,Math.round(x*dpr),P.loopA,P.loopB].join();if(key===last&&pkBuf===P.buf)return;last=key;
     if(!pk||pk.length!==n||pkBuf!==P.buf)peaks(n);
     if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);
@@ -3642,7 +3674,7 @@ const DEV=(()=>{
     for(let i=0;i<n;i++){const h=Math.max(1.6,pk[i]*(H-12));cx.fillStyle=i*3<x?'#f4f4f4':'#56575d';cx.fillRect(i*3,(H-h)/2,1.7,h);}
     if(D){cx.fillStyle='#ff4a3d';cx.fillRect(clamp(x-.7,0,W-1.4),2,1.4,H-4);}
   }
-  const at=e=>{if(!P.buf||REC.on||REC.busy)return;const r=cv.getBoundingClientRect();P.seek(clamp((e.clientX-r.left)/r.width,0,1)*P.buf.duration);};
+  const at=e=>{if(!P.buf||P.partial||REC.on||REC.busy)return;const r=cv.getBoundingClientRect();P.seek(clamp((e.clientX-r.left)/r.width,0,1)*P.buf.duration);};
   let wd=false;cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);wd=true;at(e);});cv.addEventListener('pointermove',e=>{if(wd)at(e);});['pointerup','pointercancel'].forEach(ev=>cv.addEventListener(ev,()=>{wd=false;}));
   cv.addEventListener('keydown',e=>{const d={ArrowRight:5,ArrowLeft:-5}[e.key];if(d&&!REC.on&&!REC.busy){e.preventDefault();P.seek(P.time()+d);}});
   return wave;};
@@ -3676,7 +3708,7 @@ const BG=(()=>{
     w(0,'RIFF');d.setUint32(4,36+n,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);w(36,'data');d.setUint32(40,n,true);
     el=document.createElement('audio');el.loop=true;el.preload='auto';el.setAttribute('playsinline','');el.src=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
     /* 이어폰이 빠지거나 전화가 와서 휴대폰이 멈춘 경우에는 노래도 같이 멈춤 (녹음 중에는 건드리지 않음) */
-    el.addEventListener('pause',()=>{if(mine||el.ended)return;if(REC.stream||REC.busy||REC.on)return;if(P.playing)P.pause();if(PV.playing)pvStop();});
+    el.addEventListener('pause',()=>{if(mine||el.ended||!el.paused)return;if(REC.stream||REC.busy||REC.on)return;if(P.playing)P.pause();if(PV.playing)pvStop();});
     return el;
   }
   const active=()=>P.playing||PV.playing;
@@ -3696,7 +3728,7 @@ const BG=(()=>{
   }
   const hold=()=>{holdUntil=performance.now()+20000;},drop=()=>{if(holdUntil){holdUntil=0;sync();}};
   if(ms){const on=(a,f)=>{try{ms.setActionHandler(a,f);}catch(e){}},free=f=>d=>{if(REC.on||REC.busy)return;f(d||{});};
-    on('play',free(()=>{initAudio();if(P.buf)P.play();}));on('pause',free(()=>{P.pause();pvStop();}));on('stop',free(()=>{P.pause();pvStop();}));
+    on('play',free(()=>{initAudio();if(loading)loading.play=true;else if(P.buf)P.play();}));on('pause',free(()=>{if(loading)loading.play=false;P.pause();pvStop();}));on('stop',free(()=>{P.pause();pvStop();}));
     on('previoustrack',free(()=>goPrev()));on('nexttrack',free(()=>goNext()));
     on('seekbackward',free(d=>{P.seek(P.time()-(d.seekOffset||10));position();}));on('seekforward',free(d=>{P.seek(P.time()+(d.seekOffset||10));position();}));
     on('seekto',free(d=>{if(d.seekTime!=null){P.seek(d.seekTime);position();}}));}
@@ -3752,7 +3784,7 @@ function tick(now){
 buildFine();renderRecLyr();buildKnobs();syncMasterUI();loopUI();renderList();setSpeed(1);setKey(0);setBpm(100);updateCmds();
 if(M.on)$$('#presets button').forEach(x=>x.classList.remove('on'));
 window.__bm.nameCandidates=nameCandidates;window.__bm.P=P;window.__bm.M=M;window.__bm.SEP=SEP;window.__bm.addTracks=addTracks;window.__bm.applyMode=applyMode;window.__bm.sepParams=sepParams;window.__bm.goTab=goTab;
-window.__bm.renderPre=renderPre;window.__bm.setSemis=setKey;window.__bm.setCents=setCents;window.__bm.setSpeed=setSpeed;window.__bm.ratio=pitchRatio;window.__bm.workers={CHORDLIB,VOCWORKER};window.__bm.setOrigin=v=>{origin=v;scoreDirty=true;};window.__bm.setBpm=setBpm;
+window.__bm.toMp3=toMp3;window.__bm.renderPre=renderPre;window.__bm.setSemis=setKey;window.__bm.setCents=setCents;window.__bm.setSpeed=setSpeed;window.__bm.ratio=pitchRatio;window.__bm.workers={CHORDLIB,VOCWORKER};window.__bm.setOrigin=v=>{origin=v;scoreDirty=true;};window.__bm.setBpm=setBpm;
 requestAnimationFrame(tick);
 })();
 
